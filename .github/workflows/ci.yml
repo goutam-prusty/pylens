@@ -1,0 +1,67 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  checks:
+    name: Unit tests, lint, types, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22', cache: npm }
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.12' }   # the CPython line Pyodide 0.26.4 is built on
+      - run: npm ci
+      - run: npm run test:py
+      - run: npm run test:js
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  runtime:
+    name: Examples and browser tests (real Pyodide)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22', cache: npm }
+      - run: npm ci
+      - uses: actions/cache@v5
+        with:
+          path: .cache/pyodide
+          key: pyodide-${{ hashFiles('scripts/setup_pyodide.mjs', 'package-lock.json') }}
+      - run: npm run setup:pyodide
+      - run: npm run test:examples
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Browser tests
+        run: |
+          mkdir -p e2e-output
+          npx next start -p 3100 > e2e-output/server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3100 && break; sleep 1; done
+          npm run test:e2e
+      - name: Keep diagnostics when something failed
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-diagnostics
+          path: |
+            e2e-output/
+            tests/examples-result.json
+          if-no-files-found: ignore
+          retention-days: 7
