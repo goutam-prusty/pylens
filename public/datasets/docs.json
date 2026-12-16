@@ -1,0 +1,22 @@
+[
+ {
+  "id": "d1",
+  "title": "Refund policy",
+  "text": "Customers can request a refund within 30 days of purchase. Refunds are paid to the original payment method within 5 business days."
+ },
+ {
+  "id": "d2",
+  "title": "Shipping times",
+  "text": "Standard shipping takes 3 to 5 business days. Express shipping takes 1 to 2 business days and costs extra."
+ },
+ {
+  "id": "d3",
+  "title": "Password reset",
+  "text": "To reset a password, open Settings, choose Security, and select Reset password. A reset link is sent by email and expires after 1 hour."
+ },
+ {
+  "id": "d4",
+  "title": "Data privacy",
+  "text": "We store personal data only to provide the service. Customers can ask for their data to be deleted at any time."
+ }
+]

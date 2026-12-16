@@ -1,0 +1,15 @@
+{
+ "city": "Pune",
+ "temp_c": 31.5,
+ "readings": [
+  {
+   "hour": 9,
+   "temp_c": 28.0
+  },
+  {
+   "hour": 12,
+   "temp_c": 33.0
+  }
+ ],
+ "source": "prepared sample"
+}

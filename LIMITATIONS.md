@@ -1,0 +1,25 @@
+# Known limitations (read before relying on a feature)
+
+## Curriculum coverage
+* Of **354** brochure topics (CDA, CDS and AI Engineer combined, shared courses counted per course) PyLens supports **212** meaningfully (174 with real Python execution, 25 interactive, 11 guided simulation, 2 concept-only) and does **not** support **142**. See `CURRICULUM_COVERAGE.md`; the numbers are generated from `src/lib/curriculum.ts` and checked by `tests/curriculum.test.ts`.
+* Not supported at all: Git/GitHub, Spark/PySpark and Parquet, Power BI/DAX/Tableau, Excel itself (Solver, PivotTables, Power Query: only pandas *equivalents* exist), MongoDB and PostgreSQL (SQLite and dict-based stand-ins are labelled), PyTorch and everything built on it (tensors, autograd, data loaders, transfer learning), pretrained YOLO/vision/OCR/vision-language models, LLM and embedding APIs, LangGraph, MCP, FastAPI servers, Docker/deployment, experiment tracking, most business-reporting and stakeholder-communication topics.
+* Partly supported: CatBoost and SHAP are unavailable (permutation importance shown instead); Bayesian optimisation (random search only); Seaborn (Matplotlib/pandas plots instead); the HTTP lesson uses a prepared response.
+* RAG, agent and "LLM" examples are **stand-ins**: retrieval is real TF-IDF, but answers are retrieved sentences and agent decisions come from a scripted policy. Attention is toy numbers. The neural-network lab/example is a tiny from-scratch network, not PyTorch.
+
+## Python visualisation
+* Step limit 3000, run timeout 15 s (browsers cannot interrupt Python, so the runtime is restarted), recursion limit lowered to ~200. More than three identical consecutive events on one source line (one-line loops/comprehensions) are collapsed.
+* Library internals are not traced: a pandas/scikit-learn call is one step.
+* The flowchart shows structure faithfully for statements, if/elif/else, for/while (+else, break, continue), functions, classes (methods inline), try/except/finally, with, return and raise. `match` is simplified, async code is drawn like normal code, generators/lambdas/comprehensions are one node, and very large programs (hundreds of statements) become wide; use Fit and zoom.
+* Data viewer: DataFrames show the first 12 rows and 12 columns; arrays up to 2-D (10×12). Visualiser object ids (#3) are **not** CPython memory addresses.
+* Learning mode asks one kind of question (which branch will run). Suggested error fixes exist for common syntax/name/type/attribute/import errors only, are stated as "reliable" or "likely", and are never applied automatically.
+* The lint ("possible mistakes") is heuristic: it finds a handful of common patterns and cannot find every logic bug.
+
+## Labs
+All lab data is synthetic and seeded; labs illustrate ideas and are not analysis tools. Quartiles use NumPy's default method (Excel's `QUARTILE.INC` matches; other tools differ). The classification lab scores on its training points; the power curve uses a normal approximation.
+
+## What was and was not tested
+Tested for real: Python tracer (53 tests, CPython 3.12), all 85 examples in real Pyodide 0.26.4 with the scientific packages, lab maths against SciPy/NumPy/statsmodels (11 tests), path/explanation logic on real traces (7), matrix consistency (5), production build, lint, and a Chromium end-to-end suite (see `TEST_REPORT.md`).
+**Not tested:** Firefox and Safari; real touch dragging on phones; screen readers; the Vercel deployment itself (headers were verified on `next start`, and Pyodide/Monaco were served from local copies in place of jsDelivr); browser full-screen; very large uploaded datasets; performance on low-end devices.
+
+## Legal / attribution
+Curriculum topic names are taken from the DataMites® 2026 brochures to organise teaching material; PyLens is not affiliated with or endorsed by DataMites. React Flow attribution is left visible. Sample datasets are synthetic and contain no real people.
