@@ -242,4 +242,69 @@ class Trace(unittest.TestCase):
         _, steps, _ = path('import math\nx = math.pi\n')
         heap = steps[-1]['heap']; self.assertTrue(any(o and o.get('k') == 'module' for o in heap.values()))
 
+class Serialization(unittest.TestCase):
+    """Showing a value must never change what the program does: no false errors."""
+    def ok(self, code, out='ok\n'):
+        res, steps, _ = run(code)
+        self.assertIsNone(res['error']); self.assertEqual(res['out'], out)
+        return steps
+
+    def value(self, steps, name):
+        s = steps[-1]; v = s['stack'][0]['vars'][name]
+        return v if v[0] == 'p' else s['heap'][str(v[1])]
+
+    def test_huge_int_is_summarised(self):
+        steps = self.ok('x = 10**5000\nprint("ok")\n')
+        self.assertEqual(self.value(steps, 'x'), ['p', 'int', '<int with about 5001 digits>'])
+
+    def test_huge_negative_int_inside_containers_and_return(self):
+        steps = self.ok('def f():\n    return -(10**6000)\nxs = [f()]\nd = {10**7000: 1}\nprint("ok")\n')
+        ret = [s['ret'] for s in steps if s['event'] == 'return' and 'ret' in s][0]
+        self.assertEqual(ret, ['p', 'int', '<negative int with about 6001 digits>'])
+
+    def test_ordinary_big_int_still_shown_in_full(self):
+        steps = self.ok('x = 2**200\nprint("ok")\n')
+        self.assertEqual(self.value(steps, 'x'), ['p', 'int', str(2**200)])
+
+    def test_primitive_subclasses_whose_repr_raises(self):
+        for base, arg in (('int', '1'), ('float', '1.5'), ('complex', '1j'), ('str', '"a"')):
+            with self.subTest(base):
+                steps = self.ok('class B(%s):\n    def __repr__(self):\n        raise RuntimeError("no repr")\nx = B(%s)\nprint("ok")\n' % (base, arg))
+                self.assertEqual(self.value(steps, 'x'), ['p', 'B', '<value cannot be shown>'])
+
+    def test_very_long_string_is_truncated(self):
+        steps = self.ok('s = "a" * 10_000_000\nprint("ok")\n')
+        self.assertLess(len(self.value(steps, 's')[2]), 100)
+
+    def test_containers_that_refuse_to_be_read(self):
+        steps = self.ok('class L(list):\n    def __iter__(self):\n        raise RuntimeError("no")\nclass D(dict):\n    def items(self):\n        raise RuntimeError("no")\na = L()\nb = D()\nprint("ok")\n')
+        self.assertEqual(self.value(steps, 'a')['k'], 'object'); self.assertEqual(self.value(steps, 'b')['k'], 'object')
+
+    def test_object_whose_attribute_lookup_raises(self):
+        self.ok('class A:\n    def __getattr__(self, n):\n        raise RuntimeError("no")\n    def __getattribute__(self, n):\n        raise RuntimeError("no")\na = A()\nprint("ok")\n')
+
+    def test_deeply_linked_objects(self):
+        steps = self.ok('head = None\nfor i in range(600):\n    head = [i, head]\nprint("ok")\n')
+        self.assertEqual(self.value(steps, 'head')['k'], 'list')
+
+    def test_nested_data_inside_deep_recursion(self):
+        self.ok('data = None\nfor i in range(30):\n    data = [data]\ndef f(n):\n    return 0 if n == 0 else f(n - 1)\nf(190)\nprint("ok")\n')
+
+    def test_non_string_key_in_globals(self):
+        self.ok('globals()[1] = 2\nprint("ok")\n')
+
+    def test_caught_exception_whose_str_raises(self):
+        self.ok('class E(Exception):\n    def __str__(self):\n        raise RuntimeError("no")\ntry:\n    raise E()\nexcept E:\n    print("ok")\n')
+
+    def test_uncaught_exception_that_cannot_be_formatted_keeps_its_type(self):
+        for code, kind in (('class E(Exception):\n    def __str__(self):\n        raise RuntimeError("no")\nraise E()\n', 'E'),
+                           ('d = {}\nd[10**5000]\n', 'KeyError')):
+            with self.subTest(kind):
+                res, _, _ = run(code)
+                self.assertEqual(res['error']['type'], kind)
+
+    def test_real_value_error_is_still_reported(self):
+        res, _, _ = run('x = 10**5000\nprint(x)\n')
+        self.assertEqual((res['error']['type'], res['error']['line']), ('ValueError', 2))
+
 if __name__ == '__main__': unittest.main()

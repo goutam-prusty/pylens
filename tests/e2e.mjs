@@ -180,5 +180,75 @@ await test('every lab renders and responds (no errors)', async () => {
   ok(!p.errs.length, 'no page errors in labs: ' + p.errs.join(' | '))
 })
 
+const goHome = p => p.click('text=← Curriculum')
+const code = p => p.evaluate(() => window.monaco.editor.getModels()[0].getValue())
+const newProgram = async p => { await p.click('[data-testid=new-program]'); await p.waitForSelector('.monaco-editor', { timeout: 60000 }) }
+const resume = async p => { await p.click('[data-testid=resume-code]', { timeout: 5000 }); await p.waitForSelector('.monaco-editor', { timeout: 60000 }) }
+
+await test('unsaved edits survive going to the curriculum and back', async () => {
+  const p = await newPage(); ok(!(await p.isVisible('[data-testid=resume-code]')), 'no resume button before any code was opened')
+  await newProgram(p); await setCode(p, 'precious = 123\n'); await goHome(p); await resume(p)
+  ok((await code(p)) === 'precious = 123\n', 'edit preserved'); ok(/edited/.test(await p.textContent('[data-testid=filename]')), 'still marked as edited')
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
+await test('replacing unsaved edits from the curriculum or a lab asks first', async () => {
+  const p = await newPage(); await newProgram(p); await setCode(p, 'precious = 123\n'); await goHome(p)
+  await p.click('[data-testid=new-program]'); ok(await has(p, '[data-testid=confirm-discard]', 3000), 'new program asks'); await p.click('text=Keep editing', { timeout: 5000 })
+  await p.click('[data-testid=view-examples]'); await p.click('[data-testid=ex-py-if]'); ok(await has(p, '[data-testid=confirm-discard]', 3000), 'example asks'); await p.click('text=Keep editing', { timeout: 5000 })
+  await p.click('[data-testid=view-labs]'); await p.click('[data-testid=open-lab-desc]'); await p.click('[data-testid=lab-desc] .lab-foot button >> nth=0'); ok(await has(p, '[data-testid=confirm-discard]', 3000), 'lab example link asks'); await p.click('text=Keep editing', { timeout: 5000 })
+  await goHome(p); await resume(p); ok((await code(p)) === 'precious = 123\n', 'edit still there after declining')
+  await goHome(p); await p.click('[data-testid=view-examples]'); await p.click('[data-testid=ex-py-if]'); await p.click('[data-testid=confirm-discard]', { timeout: 3000 })
+  ok(await textHas(p, '[data-testid=filename]', /py-if\.py/), 'example opened after confirming'); await p.waitForSelector('.monaco-editor'); ok(!(await code(p)).includes('precious'), 'edit discarded only after confirming')
+  await goHome(p); await p.click('[data-testid=new-program]'); ok(await textHas(p, '[data-testid=filename]', /untitled\.py/), 'unedited code is replaced without asking')
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
+await test('example edits and uploaded data files survive navigation', async () => {
+  const p = await newPage(); await openExample(p, 'py-if'); await p.waitForSelector('.monaco-editor', { timeout: 60000 })
+  await p.setInputFiles('input[accept=".csv,.json,.txt"]', { name: 'mine.csv', mimeType: 'text/csv', buffer: Buffer.from('a\n1\n') })
+  await setCode(p, 'print(open("mine.csv").read())\n'); await goHome(p); await resume(p)
+  ok(/py-if\.py/.test(await p.textContent('[data-testid=filename]')), 'file name preserved'); ok(/Data files \(1\)/.test(await p.textContent('.toolbar')), 'data file still listed')
+  await runIt(p); ok(await textHas(p, '[data-testid=console]', /a\s*1/), 'program still reads the file')
+  await goHome(p); await p.click('[data-testid=new-program]'); await p.click('[data-testid=confirm-discard]', { timeout: 3000 }); ok(await textHas(p, '.toolbar', /Data files \(1\)/), 'data file kept for the next program')
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
+await test('leaving while input() waits, then returning, keeps the code and can run again', async () => {
+  const p = await newPage(); await newProgram(p); await setCode(p, 'n = input("Name? ")\nprint("Hi", n)\n'); await p.click('[data-testid=run]')
+  await p.waitForSelector('[data-testid=input-box]', { timeout: 120000 }); await goHome(p); await resume(p)
+  ok((await code(p)).includes('Name?'), 'code preserved'); ok(await has(p, '.fc-node', 60000), 'flowchart is drawn again')
+  await p.click('[data-testid=run]'); await p.fill('[data-testid=input-box]', 'Bo', { timeout: 60000 }); await p.press('[data-testid=input-box]', 'Enter'); await finished(p)
+  ok(/Hi Bo/.test(await p.textContent('[data-testid=console]')), 'second run completes'); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
+await test('closing or reloading the page warns only when there are unsaved edits', async () => {
+  const p = await newPage(); await newProgram(p)
+  const warns = () => p.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  ok(!(await warns()), 'no warning for untouched code'); await setCode(p, 'x = 1\n'); await p.waitForTimeout(200); ok(await warns(), 'warns in the editor'); await goHome(p); ok(await warns(), 'still warns on the curriculum page')
+})
+
+await test('a huge integer is shown as a summary, not reported as an error', async () => {
+  const p = await newPage(); await newProgram(p); await setCode(p, 'x = 10**5000\nprint("ok")\n'); await runIt(p); await p.click('[aria-label="Last step"]')
+  ok(!/Confirmed Python error/.test(await p.textContent('.wb')), 'no false error'); await p.click('.tabs >> text=Variables'); ok(/about 5001 digits/.test(await p.textContent('[data-testid=variables]')), 'summary shown')
+  await p.click('.tabs >> text=Output Console'); ok(/ok/.test(await p.textContent('[data-testid=console]')), 'program output'); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
+// Deleting or blanking a program is an edit too: it must be protected like any other change.
+for (const [label, edit] of [['emptied', ''], ['whitespace-only', '  \n\t\n']]) await test(`unsaved edit: editor ${label}`, async () => {
+  const p = await newPage(); await openExample(p, 'py-if'); await p.waitForSelector('.monaco-editor', { timeout: 60000 })
+  const original = await code(p); ok(original.trim().length > 0, 'program has code to start with'); await setCode(p, edit)
+  ok(await textHas(p, '[data-testid=filename]', /edited/, 3000), 'marked as edited')
+  const warns = () => p.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  ok(await warns(), 'reload/close warns')
+  await goHome(p); await p.click('[data-testid=new-program]'); const asked = await has(p, '[data-testid=confirm-discard]', 3000); ok(asked, 'discard confirmation appears')
+  if (!asked) return
+  await p.click('text=Keep editing', { timeout: 5000 }); await resume(p); ok((await code(p)) === edit, 'the deletion was not lost: ' + JSON.stringify(await code(p)))
+  ok(/edited/.test(await p.textContent('[data-testid=filename]')), 'still marked as edited')
+  await setCode(p, original); await p.waitForTimeout(200); ok(!/edited/.test(await p.textContent('[data-testid=filename]')), 'restoring the original exactly is clean again'); ok(!(await warns()), 'no reload warning once restored')
+  await goHome(p); await p.click('[data-testid=new-program]'); ok(await textHas(p, '[data-testid=filename]', /untitled\.py/), 'restored code is replaced without asking')
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
 await browser.close()
 const fail = results.filter(r => !r.pass); console.log(`\n${results.length - fail.length}/${results.length} checks passed`); fs.writeFileSync(SHOTS + '/e2e-results.json', JSON.stringify(results, null, 1)); process.exit(fail.length ? 1 : 0)
