@@ -30,7 +30,7 @@ const test = async (name, fn) => {
 const browser = await chromium.launch()
 async function newPage(vp = { width: 1440, height: 900 }) {
   const ctx = await browser.newContext({ viewport: vp }), page = await ctx.newPage(); page.errs = []
-  page.on('pageerror', e => page.errs.push('pageerror: ' + e.message)); page.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) page.errs.push('console: ' + m.text().slice(0, 200)) })
+  page.on('pageerror', e => { console.log('   page error:', e.stack || e.message); page.errs.push('pageerror: ' + e.message) }); page.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) page.errs.push('console: ' + m.text().slice(0, 200)) })
   await page.route('**/cdn.jsdelivr.net/**', route => {
     const u = new URL(route.request().url()); let file
     const a = u.pathname.match(/\/pyodide\/v[\d.]+\/full\/(.+)$/), b = u.pathname.match(/\/monaco-editor@[\d.]+\/(.+)$/)
@@ -48,6 +48,8 @@ const curLine = async p => (await p.textContent('[data-testid=explanation] .mono
 const nodeLine = async p => p.getAttribute('.fc-node.s-cur', 'data-line', { timeout: 8000 })
 const toast = (p, re) => p.waitForFunction(r => new RegExp(r).test(document.querySelector('[data-testid=toast]')?.textContent ?? ''), re.source, { timeout: 8000 }).then(() => true, () => false)
 const has = (p, sel, ms = 8000) => p.waitForSelector(sel, { timeout: ms, state: 'attached' }).then(() => true, () => false)
+// the flowchart and editor repaint a moment after the step counter, so wait (up to ms) for the expected number of elements
+const count = (p, sel, n, ms = 8000) => p.waitForFunction(([s, n]) => document.querySelectorAll(s).length === n, [sel, n], { timeout: ms }).then(() => true, () => false)
 const textHas = (p, sel, re, ms = 8000) => p.waitForFunction(([s, r]) => new RegExp(r).test(document.querySelector(s)?.textContent ?? ''), [sel, re.source], { timeout: ms }).then(() => true, () => false)
 const setCode = (p, code) => p.evaluate(c => window.monaco.editor.getModels()[0].setValue(c), code)
 
@@ -63,21 +65,21 @@ await test('if/else: step sync editor line = flowchart node, True branch labelle
   const p = await newPage(); await openExample(p, 'py-if'); await runIt(p)
   const n = +(await p.textContent('[data-testid=stepcount]')).match(/\/(\d+)/)[1]; ok(n >= 6, 'steps recorded: ' + n)
   await p.click('[aria-label="First step"]'); ok((await stepNo(p)) === 1, 'at step 1')
-  ok((await p.locator('.ed-cur').count()) === 0, 'Start step highlights no editor line')
+  ok(await count(p, '.ed-cur', 0), 'Start step highlights no editor line')
   await p.click('[data-testid=next]'); ok(await has(p, '.ed-cur') && await has(p, '.ed-g-cur'), 'editor highlights the line about to run'); await p.click('[aria-label="First step"]')
   const seen = []
-  for (let i = 0; i < n - 1; i++) { const el = await curLine(p), nl = await nodeLine(p); seen.push([await stepNo(p), el, nl]); await p.click('[data-testid=next]') }
+  for (let i = 0; i < n - 1; i++) { const el = await curLine(p); if (i) await has(p, `.fc-node.s-cur[data-line="${el}"]`); const nl = await nodeLine(p); seen.push([await stepNo(p), el, nl]); await p.click('[data-testid=next]') }
   const [start, ...rest] = seen, bad = rest.filter(([, el, nl]) => !nl || nl !== el)
   ok(start[2] === '', 'Start node is active at step 1: ' + JSON.stringify(start))
   ok(rest.length >= 4 && bad.length === 0, 'editor line equals active node line at every step after Start: ' + JSON.stringify(seen))
   // go to the step after the decision (line 4 = print Adult) and check branch visuals
   await p.click('[aria-label="First step"]'); for (let i = 0; i < 40; i++) { if ((await curLine(p)) === '4') break; await p.click('[data-testid=next]') }
   ok((await curLine(p)) === '4', 'reached the True branch body (line 4)')
-  ok((await p.locator('.fc-edge.e-true.st-active, .fc-edge.e-true.st-taken').count()) === 1, 'True edge marked as followed')
-  ok((await p.locator('.fc-edge.e-false.st-skipped').count()) === 1, 'False (else) edge shown as skipped')
+  ok(await count(p, '.fc-edge.e-true.st-active, .fc-edge.e-true.st-taken', 1), 'True edge marked as followed')
+  ok(await count(p, '.fc-edge.e-false.st-skipped', 1), 'False (else) edge shown as skipped')
   ok(/True/.test(await p.textContent('[data-testid=explanation]')), 'explanation says the condition was True')
   const here = await stepNo(p); await p.click('[data-testid=prev]'); ok((await stepNo(p)) === here - 1, 'Back goes to previous step'); ok((await curLine(p)) === '3', 'Back restores the decision line (3)')
-  ok((await p.locator('.fc-edge.st-skipped').count()) === 0, 'skipped marker is gone after stepping back')
+  ok(await count(p, '.fc-edge.st-skipped', 0), 'skipped marker is gone after stepping back')
   await p.click('[data-testid=next]'); await p.click('[aria-label="Last step"]'); ok(await p.locator('.fc-node.k-end.s-cur').count() === 1, 'End node active at the last step'); await p.waitForFunction(() => document.querySelectorAll('.fc-edge.st-taken, .fc-edge.st-active').length >= 5, null, { timeout: 5000 }).catch(() => {}); ok((await p.locator('.fc-edge.st-taken, .fc-edge.st-active').count()) >= 5, 'completed route highlighted (all 5 edges of the path)')
   await p.screenshot({ path: SHOTS + '/02-if-flow.png' }); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
