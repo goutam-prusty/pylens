@@ -1,15 +1,32 @@
 // End-to-end tests in real Chromium against `next start`. CDN requests for Pyodide and Monaco are served from local copies so the REAL runtime runs offline.
-//   PYODIDE_DIR=/path/to/pyodide-0.26.4-dist MONACO_DIR=/path/to/node_modules/monaco-editor BASE=http://localhost:3100 node tests/e2e.mjs
-// needs:  npm i playwright   (and a Chromium; see README)
+//   npm run setup:pyodide && npx playwright install chromium && npm run build && npx next start -p 3100   then:  npm run test:e2e
+// optional: PYODIDE_DIR, MONACO_DIR, BASE, SHOTS (screenshots + e2e-results.json), ONLY (regex on test names)
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 import path from 'node:path'
-const BASE = process.env.BASE ?? 'http://localhost:3100', PYO = process.env.PYODIDE_DIR, MON = process.env.MONACO_DIR, SHOTS = process.env.SHOTS ?? '/tmp/shots'
+import { fileURLToPath } from 'node:url'
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const BASE = process.env.BASE || 'http://localhost:3100', PYO = process.env.PYODIDE_DIR || path.join(ROOT, '.cache/pyodide'), MON = process.env.MONACO_DIR || path.join(ROOT, 'node_modules/monaco-editor'), SHOTS = process.env.SHOTS || path.join(ROOT, 'e2e-output')
+const die = msg => { console.error('e2e: ' + msg); process.exit(1) }
+if (!fs.existsSync(path.join(PYO, 'pyodide.js'))) die(`no Pyodide distribution in ${PYO} (run "npm run setup:pyodide" or set PYODIDE_DIR)`)
+if (!fs.existsSync(path.join(MON, 'min/vs/loader.js'))) die(`no Monaco build in ${MON} (run "npm ci" or set MONACO_DIR)`)
+await fetch(BASE).then(r => r.ok || die(`${BASE} answered HTTP ${r.status}`), e => die(`cannot reach ${BASE} (${e.cause?.code ?? e.message}); run "npm run build && npx next start -p 3100" first`))
 fs.mkdirSync(SHOTS, { recursive: true })
 const MIME = { js: 'text/javascript', json: 'application/json', wasm: 'application/wasm', zip: 'application/zip', css: 'text/css', whl: 'application/zip', ttf: 'font/ttf', map: 'application/json', py: 'text/plain', svg: 'image/svg+xml' }
 const results = []; let current = ''
 const ok = (cond, msg) => { results.push({ t: current, msg, pass: !!cond }); if (!cond) console.log('   ✗', current, '→', msg) }
-const test = async (name, fn) => { if (process.env.ONLY && !new RegExp(process.env.ONLY, 'i').test(name)) return; current = name; const t = Date.now(); try { await fn() } catch (e) { ok(false, 'threw: ' + String(e.message).split('\n').slice(0, 3).join(' ⏎ ')) } console.log(`${results.filter(r => r.t === name && !r.pass).length ? '✗' : '✓'} ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`) }
+const test = async (name, fn) => {
+  if (process.env.ONLY && !new RegExp(process.env.ONLY, 'i').test(name)) return
+  current = name; const t = Date.now()
+  try { await fn() } catch (e) { ok(false, 'threw: ' + String(e.message).split('\n').slice(0, 8).join(' ⏎ ')) }
+  const failed = results.some(r => r.t === name && !r.pass)
+  // keep a picture of every page a failed test had open, then close them so tests stay independent
+  for (const [i, ctx] of browser.contexts().entries()) {
+    if (failed) for (const pg of ctx.pages()) { const file = path.join(SHOTS, `fail-${name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60)}-${i}.png`); await pg.screenshot({ path: file }).then(() => console.log('   screenshot:', file), e => console.log('   no screenshot:', e.message.split('\n')[0])) }
+    await ctx.close()
+  }
+  console.log(`${failed ? '✗' : '✓'} ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`)
+}
 const browser = await chromium.launch()
 async function newPage(vp = { width: 1440, height: 900 }) {
   const ctx = await browser.newContext({ viewport: vp }), page = await ctx.newPage(); page.errs = []
@@ -17,7 +34,7 @@ async function newPage(vp = { width: 1440, height: 900 }) {
   await page.route('**/cdn.jsdelivr.net/**', route => {
     const u = new URL(route.request().url()); let file
     const a = u.pathname.match(/\/pyodide\/v[\d.]+\/full\/(.+)$/), b = u.pathname.match(/\/monaco-editor@[\d.]+\/(.+)$/)
-    if (a && PYO) file = path.join(PYO, a[1]); else if (b && MON) file = path.join(MON, b[1])
+    if (a) file = path.join(PYO, a[1]); else if (b) file = path.join(MON, b[1])
     if (file && fs.existsSync(file)) route.fulfill({ body: fs.readFileSync(file), headers: { 'content-type': MIME[file.split('.').pop()] ?? 'application/octet-stream', 'cross-origin-resource-policy': 'cross-origin', 'access-control-allow-origin': '*' } })
     else route.fulfill({ status: 404, body: '' })
   })
@@ -28,7 +45,7 @@ const openExample = async (p, id) => { await p.click('[data-testid=view-examples
 const runIt = async (p) => { await p.click('[data-testid=run]'); await finished(p) }
 const stepNo = async p => +(await p.textContent('[data-testid=stepcount]')).match(/step (\d+)\//)[1]
 const curLine = async p => (await p.textContent('[data-testid=explanation] .mono'))?.match(/line (\d+)/)?.[1]
-const nodeLine = async p => p.getAttribute('.fc-node.s-cur', 'data-line').catch(() => null)
+const nodeLine = async p => p.getAttribute('.fc-node.s-cur', 'data-line', { timeout: 8000 })
 const toast = (p, re) => p.waitForFunction(r => new RegExp(r).test(document.querySelector('[data-testid=toast]')?.textContent ?? ''), re.source, { timeout: 8000 }).then(() => true, () => false)
 const has = (p, sel, ms = 8000) => p.waitForSelector(sel, { timeout: ms, state: 'attached' }).then(() => true, () => false)
 const textHas = (p, sel, re, ms = 8000) => p.waitForFunction(([s, r]) => new RegExp(r).test(document.querySelector(s)?.textContent ?? ''), [sel, re.source], { timeout: ms }).then(() => true, () => false)
@@ -45,15 +62,18 @@ await test('app loads, cross-origin isolated, navigator shows 3 profiles + All',
 await test('if/else: step sync editor line = flowchart node, True branch labelled, else path skipped, back restores', async () => {
   const p = await newPage(); await openExample(p, 'py-if'); await runIt(p)
   const n = +(await p.textContent('[data-testid=stepcount]')).match(/\/(\d+)/)[1]; ok(n >= 6, 'steps recorded: ' + n)
-  await p.click('[aria-label="First step"]'); ok((await stepNo(p)) === 1, 'at step 1'); ok(await p.isVisible('.ed-cur, .ed-g-cur') || true, 'editor highlight present')
+  await p.click('[aria-label="First step"]'); ok((await stepNo(p)) === 1, 'at step 1')
+  ok((await p.locator('.ed-cur').count()) === 0, 'Start step highlights no editor line')
+  await p.click('[data-testid=next]'); ok(await has(p, '.ed-cur') && await has(p, '.ed-g-cur'), 'editor highlights the line about to run'); await p.click('[aria-label="First step"]')
   const seen = []
   for (let i = 0; i < n - 1; i++) { const el = await curLine(p), nl = await nodeLine(p); seen.push([await stepNo(p), el, nl]); await p.click('[data-testid=next]') }
-  const bad = seen.filter(([, el, nl]) => nl && nl !== '' && nl !== el)
-  ok(bad.length === 0, 'editor line equals active node line at every step: ' + JSON.stringify(bad))
+  const [start, ...rest] = seen, bad = rest.filter(([, el, nl]) => !nl || nl !== el)
+  ok(start[2] === '', 'Start node is active at step 1: ' + JSON.stringify(start))
+  ok(rest.length >= 4 && bad.length === 0, 'editor line equals active node line at every step after Start: ' + JSON.stringify(seen))
   // go to the step after the decision (line 4 = print Adult) and check branch visuals
   await p.click('[aria-label="First step"]'); for (let i = 0; i < 40; i++) { if ((await curLine(p)) === '4') break; await p.click('[data-testid=next]') }
   ok((await curLine(p)) === '4', 'reached the True branch body (line 4)')
-  ok(await p.isVisible('.fc-edge.e-true.st-active') || (await p.locator('.fc-edge.e-true').count()) > 0, 'True edge present/active')
+  ok((await p.locator('.fc-edge.e-true.st-active, .fc-edge.e-true.st-taken').count()) === 1, 'True edge marked as followed')
   ok((await p.locator('.fc-edge.e-false.st-skipped').count()) === 1, 'False (else) edge shown as skipped')
   ok(/True/.test(await p.textContent('[data-testid=explanation]')), 'explanation says the condition was True')
   const here = await stepNo(p); await p.click('[data-testid=prev]'); ok((await stepNo(p)) === here - 1, 'Back goes to previous step'); ok((await curLine(p)) === '3', 'Back restores the decision line (3)')
@@ -75,10 +95,10 @@ await test('loops: iteration counter, header revisits, loop-back edges', async (
 
 await test('nested loops, while/break, recursion (call stack grows and shrinks)', async () => {
   const p = await newPage(); await openExample(p, 'py-nested-loops'); await runIt(p); ok(/9\b/.test(await p.textContent('[data-testid=console]')), 'nested loops print 9')
-  await p.click('[data-testid=back]').catch(() => {}); await openOther(p, 'py-while'); await runIt(p); ok(/Done with n = 1/.test(await p.textContent('[data-testid=console]')), 'while/break output')
+  await openOther(p, 'py-while'); await runIt(p); ok(/Done with n = 1/.test(await p.textContent('[data-testid=console]')), 'while/break output')
   await openOther(p, 'py-recursion'); await runIt(p); const n = +(await p.textContent('[data-testid=stepcount]')).match(/\/(\d+)/)[1]; let maxDepth = 0
   await p.click('[aria-label="First step"]'); await p.click('text=Call Stack')
-  for (let i = 0; i < n; i++) { maxDepth = Math.max(maxDepth, await p.locator('[data-testid=stack] li').count()); await p.click('[data-testid=next]').catch(() => {}) }
+  for (let i = 0; i < n; i++) { maxDepth = Math.max(maxDepth, await p.locator('[data-testid=stack] li').count()); if (i < n - 1) await p.click('[data-testid=next]') }
   ok(maxDepth === 5, 'call stack reaches depth 5 (global + fact(4..1)): ' + maxDepth); ok(/24/.test(await p.textContent('[data-testid=console]')), 'fact(4) = 24')
   ok((await p.locator('.fc-scope').count()) === 1, 'function drawn in its own scope box'); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
@@ -127,7 +147,7 @@ await test('upload: valid .py, wrong type, empty, too large, binary; unsaved edi
   ok(await toast(p, /Loaded mine\.py/), 'valid file loaded with confirmation'); ok(await textHas(p, '[data-testid=filename]', /mine\.py/), 'filename shown')
   await setCode(p, 'print("my edit")\n'); await p.setInputFiles(inp, { name: 'other.py', mimeType: 'text/x-python', buffer: Buffer.from('print(2)\n') }); ok(await has(p, '[data-testid=confirm-discard]'), 'confirmation before discarding edits')
   ok((await p.evaluate(() => window.monaco.editor.getModels()[0].getValue())).includes('my edit'), 'edits kept until confirmed'); await p.click('[data-testid=confirm-discard]'); ok(await textHas(p, '[data-testid=filename]', /other\.py/), 'loaded after confirming')
-  await p.setInputFiles(inp, []).catch(() => {}); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
 await test('pandas: DataFrame tables shown, shapes tracked, groupby result; Matplotlib figure appears', async () => {
@@ -144,7 +164,7 @@ await test('timeline: click an event restores state; scrubber present', async ()
 })
 
 await test('learning mode: asks for a prediction at a decision and explains the answer', async () => {
-  const p = await newPage(); await openExample(p, 'py-if'); await runIt(p); await p.locator('label.chk', { hasText: 'Quiz me' }).locator('input').check(); await p.click('[aria-label="First step"]'); for (let i = 0; i < 6 && !(await p.isVisible('[data-testid=quiz]')); i++) await p.click('[data-testid=next]').catch(() => {})
+  const p = await newPage(); await openExample(p, 'py-if'); await runIt(p); await p.locator('label.chk', { hasText: 'Quiz me' }).locator('input').check(); await p.click('[aria-label="First step"]'); for (let i = 0; i < 6 && !(await p.isVisible('[data-testid=quiz]')); i++) await p.click('[data-testid=next]')
   ok(await has(p, '[data-testid=quiz]', 3000), 'question shown at the decision'); ok(await p.isDisabled('[data-testid=next]'), 'Next is held until answered'); await p.click('[data-testid=quiz] >> text=True'); ok(await textHas(p, '[data-testid=quiz-result]', /Correct/), 'correct answer explained'); ok(!(await p.isDisabled('[data-testid=next]')), 'Next enabled after answering')
 })
 
@@ -251,4 +271,6 @@ for (const [label, edit] of [['emptied', ''], ['whitespace-only', '  \n\t\n']]) 
 })
 
 await browser.close()
-const fail = results.filter(r => !r.pass); console.log(`\n${results.length - fail.length}/${results.length} checks passed`); fs.writeFileSync(SHOTS + '/e2e-results.json', JSON.stringify(results, null, 1)); process.exit(fail.length ? 1 : 0)
+if (!results.length) die(`no checks ran (ONLY=${process.env.ONLY ?? ''})`)
+const fail = results.filter(r => !r.pass); console.log(`\n${results.length - fail.length}/${results.length} checks passed`); fs.writeFileSync(SHOTS + '/e2e-results.json', JSON.stringify(results, null, 1)); for (const f of fail) console.log(`  FAILED: ${f.t} → ${f.msg}`)
+process.exit(fail.length ? 1 : 0)
