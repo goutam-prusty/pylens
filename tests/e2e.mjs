@@ -12,6 +12,8 @@ if (!fs.existsSync(path.join(PYO, 'pyodide.js'))) die(`no Pyodide distribution i
 if (!fs.existsSync(path.join(MON, 'min/vs/loader.js'))) die(`no Monaco build in ${MON} (run "npm ci" or set MONACO_DIR)`)
 await fetch(BASE).then(r => r.ok || die(`${BASE} answered HTTP ${r.status}`), e => die(`cannot reach ${BASE} (${e.cause?.code ?? e.message}); run "npm run build && npx next start -p 3100" first`))
 fs.mkdirSync(SHOTS, { recursive: true })
+const MON_VERSION = JSON.parse(fs.readFileSync(path.join(MON, 'package.json'), 'utf8')).version
+console.log('serving Monaco ' + MON_VERSION + ' from ' + MON)
 const MIME = { js: 'text/javascript', json: 'application/json', wasm: 'application/wasm', zip: 'application/zip', css: 'text/css', whl: 'application/zip', ttf: 'font/ttf', map: 'application/json', py: 'text/plain', svg: 'image/svg+xml' }
 const results = []; let current = ''
 const ok = (cond, msg) => { results.push({ t: current, msg, pass: !!cond }); if (!cond) console.log('   ✗', current, '→', msg) }
@@ -34,6 +36,8 @@ async function newPage(vp = { width: 1440, height: 900 }) {
   await page.route('**/cdn.jsdelivr.net/**', route => {
     const u = new URL(route.request().url()); let file
     const a = u.pathname.match(/\/pyodide\/v[\d.]+\/full\/(.+)$/), b = u.pathname.match(/\/monaco-editor@[\d.]+\/(.+)$/)
+    const asked = u.pathname.match(/\/monaco-editor@([\d.]+)\//)?.[1]
+    if (asked && asked !== MON_VERSION) die(`the app asked for Monaco ${asked} but the tests would serve ${MON_VERSION} from ${MON}`)
     if (a) file = path.join(PYO, a[1]); else if (b) file = path.join(MON, b[1])
     if (file && fs.existsSync(file)) route.fulfill({ body: fs.readFileSync(file), headers: { 'content-type': MIME[file.split('.').pop()] ?? 'application/octet-stream', 'cross-origin-resource-policy': 'cross-origin', 'access-control-allow-origin': '*' } })
     else route.fulfill({ status: 404, body: '' })
@@ -271,6 +275,25 @@ for (const [label, edit] of [['emptied', ''], ['whitespace-only', '  \n\t\n']]) 
   await goHome(p); await p.click('[data-testid=new-program]'); ok(await textHas(p, '[data-testid=filename]', /untitled\.py/), 'restored code is replaced without asking')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
+
+// Leave the editor in the same browser task that scheduled delayed editor work, so the timing does not depend on machine speed.
+for (const [name, schedule] of [['the cursor moves', 'move'], ['it gains focus', 'focus']]) {
+  await test(`closing the editor right after ${name} raises no error`, async () => {
+    const p = await newPage(); await newProgram(p); await setCode(p, 'total = 1\nprint(total)\n')
+    await p.waitForTimeout(500) // let work started by typing finish first
+    for (let i = 0; i < 3; i++) {
+      await p.evaluate(how => {
+        document.activeElement?.blur()
+        const editor = window.monaco.editor.getEditors()[0]
+        if (how === 'move') editor.setPosition({ lineNumber: 2, column: 2 }); else editor.focus()
+        ;[...document.querySelectorAll('button')].find(b => b.textContent.includes('← Curriculum')).click()
+      }, schedule)
+      ok(await has(p, '[data-testid=navigator]'), 'back on the curriculum'); await p.waitForTimeout(200)
+      await resume(p); await p.waitForFunction(() => window.monaco.editor.getEditors().length === 1)
+    }
+    ok(!p.errs.length, `no page errors: ${p.errs.length} × ${[...new Set(p.errs)].join(' | ')}`)
+  })
+}
 
 await browser.close()
 if (!results.length) die(`no checks ran (ONLY=${process.env.ONLY ?? ''})`)

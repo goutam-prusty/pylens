@@ -56,6 +56,14 @@ test('Pyodide is pinned to the same version the app loads in the browser', () =>
   assert.equal(declared.pyodide, used)
 })
 
+test('browser tests are pinned to the Monaco version the app loads', async () => {
+  const { MONACO_VERSION } = await import('../src/lib/monaco')
+  const locked = JSON.parse(read('package-lock.json')).packages['node_modules/monaco-editor'].version
+  const installed = JSON.parse(read('node_modules/monaco-editor/package.json')).version
+  assert.deepEqual({ declared: declared['monaco-editor'], locked, installed }, { declared: MONACO_VERSION, locked: MONACO_VERSION, installed: MONACO_VERSION })
+  assert.match(read('src/components/CodeEditor.tsx'), /loader\.config\(\{ paths: \{ vs: monacoBase\(\) \} \}\)/, 'the editor must load the pinned version, not the loader default')
+})
+
 test('browser-test tools are pinned to exact versions', () => {
   for (const name of ['playwright', 'monaco-editor']) assert.match(declared[name] ?? '', /^\d+\.\d+\.\d+$/, name)
 })
