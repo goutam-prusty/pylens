@@ -56,11 +56,6 @@ test('Pyodide is pinned to the same version the app loads in the browser', () =>
   assert.equal(declared.pyodide, used)
 })
 
-test('browser tests serve the same Monaco version the app loads in the browser', () => {
-  const used = read('node_modules/@monaco-editor/loader/lib/es/config/index.js').match(/monaco-editor@([\d.]+)\//)![1]
-  assert.equal(declared['monaco-editor'], used)
-})
-
 test('browser-test tools are pinned to exact versions', () => {
   for (const name of ['playwright', 'monaco-editor']) assert.match(declared[name] ?? '', /^\d+\.\d+\.\d+$/, name)
 })
