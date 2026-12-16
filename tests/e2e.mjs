@@ -234,5 +234,21 @@ await test('a huge integer is shown as a summary, not reported as an error', asy
   await p.click('.tabs >> text=Output Console'); ok(/ok/.test(await p.textContent('[data-testid=console]')), 'program output'); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
+// Deleting or blanking a program is an edit too: it must be protected like any other change.
+for (const [label, edit] of [['emptied', ''], ['whitespace-only', '  \n\t\n']]) await test(`unsaved edit: editor ${label}`, async () => {
+  const p = await newPage(); await openExample(p, 'py-if'); await p.waitForSelector('.monaco-editor', { timeout: 60000 })
+  const original = await code(p); ok(original.trim().length > 0, 'program has code to start with'); await setCode(p, edit)
+  ok(await textHas(p, '[data-testid=filename]', /edited/, 3000), 'marked as edited')
+  const warns = () => p.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  ok(await warns(), 'reload/close warns')
+  await goHome(p); await p.click('[data-testid=new-program]'); const asked = await has(p, '[data-testid=confirm-discard]', 3000); ok(asked, 'discard confirmation appears')
+  if (!asked) return
+  await p.click('text=Keep editing', { timeout: 5000 }); await resume(p); ok((await code(p)) === edit, 'the deletion was not lost: ' + JSON.stringify(await code(p)))
+  ok(/edited/.test(await p.textContent('[data-testid=filename]')), 'still marked as edited')
+  await setCode(p, original); await p.waitForTimeout(200); ok(!/edited/.test(await p.textContent('[data-testid=filename]')), 'restoring the original exactly is clean again'); ok(!(await warns()), 'no reload warning once restored')
+  await goHome(p); await p.click('[data-testid=new-program]'); ok(await textHas(p, '[data-testid=filename]', /untitled\.py/), 'restored code is replaced without asking')
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
 await browser.close()
 const fail = results.filter(r => !r.pass); console.log(`\n${results.length - fail.length}/${results.length} checks passed`); fs.writeFileSync(SHOTS + '/e2e-results.json', JSON.stringify(results, null, 1)); process.exit(fail.length ? 1 : 0)
