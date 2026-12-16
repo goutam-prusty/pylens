@@ -14,6 +14,16 @@ def _u(n):
         try: return ast.unparse(n)
         except Exception: return '?'
 
+def safe_text(v, n=2000):
+    """str(v) that cannot raise: a user's __str__, or a huge int, must not break the run."""
+    try:
+        s = str(v)
+        return s if len(s) <= n else s[:n] + '…'
+    except Exception:
+        return '<message cannot be shown>'
+
+MAX_DIGITS, MAX_DEPTH = 300, 20   # largest int shown in full; deepest object nesting recorded per variable
+
 def clip(s, n=48):
     s = ' '.join(str(s).split())
     return s if len(s) <= n else s[:n - 1] + '…'
@@ -501,28 +511,41 @@ def run(code, limit=3000, depth_limit=200):
                 return {'k': 'ndarray', 'shape': list(v.shape), 'dtype': str(v.dtype), 'data': d, 'mut': True}
         except Exception: pass
         return None
-    def enc(v, heap):
+    def enc(v, heap, depth=0):
+        """Picture of a value for the viewer. Never raises: showing a value must not change what the program does."""
+        try: return enc_value(v, heap, depth)
+        except Exception:
+            name = type(v).__name__
+            if issubclass(type(v), (int, float, complex, str)): return ['p', name, '<value cannot be shown>']
+            n = num(v); heap[n] = {'k': 'object', 'name': name, 'mut': False}
+            return ['r', n]
+    def enc_value(v, heap, depth):
+        if isinstance(v, int) and int.bit_length(v) * 0.30103 > MAX_DIGITS:   # repr() raises above 4300 digits
+            sign = 'negative int' if int.__lt__(v, 0) else 'int'
+            return ['p', type(v).__name__, '<%s with about %d digits>' % (sign, int(int.bit_length(v) * 0.30103) + 1)]
         if v is None or isinstance(v, (bool, int, float, complex)): return ['p', type(v).__name__, repr(v)]
-        if isinstance(v, str): return ['p', 'str', short(v, 80)]
+        if isinstance(v, str): return ['p', 'str', short(v if len(v) <= 80 else v[:80], 80)]
         np = sys.modules.get('numpy')
         if np is not None and isinstance(v, np.generic):
             try: return ['p', type(v).__name__, repr(v.item())]
             except Exception: pass
         n = num(v)
         if n in heap: return ['r', n]
+        if depth >= MAX_DEPTH: return ['p', type(v).__name__, '…']   # not recorded, so a shallower path can still expand it
         heap[n] = None; t = type(v).__name__
+        def sub(x): return enc(x, heap, depth + 1)
         so = sci(v)
         if so is not None:
             heap[n] = so; return ['r', n]
         if isinstance(v, (list, tuple, set, frozenset)):
-            q = list(v); o = {'k': t, 'items': [enc(x, heap) for x in q[:40]], 'more': max(0, len(q) - 40), 'mut': isinstance(v, MUT)}
+            q = list(v); o = {'k': t, 'items': [sub(x) for x in q[:40]], 'more': max(0, len(q) - 40), 'mut': isinstance(v, MUT)}
         elif isinstance(v, dict):
-            q = list(v.items()); o = {'k': 'dict', 'items': [[enc(a, heap), enc(b, heap)] for a, b in q[:40]], 'more': max(0, len(q) - 40), 'mut': True}
+            q = list(v.items()); o = {'k': 'dict', 'items': [[sub(a), sub(b)] for a, b in q[:40]], 'more': max(0, len(q) - 40), 'mut': True}
         elif isinstance(v, type): o = {'k': 'class', 'name': v.__name__, 'mut': False}
         elif type(v).__name__ == 'module': o = {'k': 'module', 'name': getattr(v, '__name__', '?'), 'mut': False}
         elif type(v).__name__ in ('function', 'builtin_function_or_method', 'method'):
             o = {'k': 'function', 'name': getattr(v, '__name__', '?'), 'mut': False}
-        elif hasattr(v, '__dict__'): o = {'k': 'instance', 'cls': t, 'attrs': [[a, enc(b, heap)] for a, b in list(vars(v).items())[:40]], 'mut': True}
+        elif hasattr(v, '__dict__'): o = {'k': 'instance', 'cls': t, 'attrs': [[a, sub(b)] for a, b in list(vars(v).items())[:40]], 'mut': True}
         else: o = {'k': 'object', 'name': t, 'mut': False}
         heap[n] = o; return ['r', n]
 
@@ -535,7 +558,9 @@ def run(code, limit=3000, depth_limit=200):
 
     def snap(event, frame, arg, node):
         busy[0] = True
+        old_limit = sys.getrecursionlimit()
         try:
+            sys.setrecursionlimit(old_limit + 100)   # headroom for enc() when the program is already deep in recursion
             heap, chain, f = {}, [], frame
             while f is not None:
                 if f.f_code.co_filename == '<user>': chain.append(f)
@@ -544,15 +569,16 @@ def run(code, limit=3000, depth_limit=200):
             for f in chain:
                 k = kind_of(f)
                 src = f.f_globals if k == 'module' else f.f_locals
-                d = {a: enc(v, heap) for a, v in list(src.items()) if not a.startswith('__')}
+                d = {a: enc(v, heap) for a, v in list(src.items()) if not (isinstance(a, str) and a.startswith('__'))}
                 fr = {'name': 'Global' if k == 'module' else f.f_code.co_name, 'mod': k == 'module', 'line': f.f_lineno, 'vars': d, 'fid': fids.get(id(f), 0)}
                 if k == 'class': fr['cls'] = True
                 stack.append(fr)
             s = {'event': event, 'line': frame.f_lineno, 'node': node, 'stack': stack, 'heap': heap, 'out': outlen[0]}
             if event == 'return': s['ret'] = enc(arg, heap)
-            if event == 'exception': s['exc'] = arg[0].__name__ + ': ' + str(arg[1]); s['excType'] = arg[0].__name__
+            if event == 'exception': s['exc'] = arg[0].__name__ + ': ' + safe_text(arg[1]); s['excType'] = arg[0].__name__
             return s
         finally:
+            sys.setrecursionlimit(old_limit)
             busy[0] = False
 
     def push(ev, frame, arg, node):
@@ -643,7 +669,7 @@ def run(code, limit=3000, depth_limit=200):
             if tb.tb_frame.f_code.co_filename == '<user>':
                 chain.append(dict(func=tb.tb_frame.f_code.co_name, line=tb.tb_lineno)); last = tb
             tb = tb.tb_next
-        err = dict(kind='runtime', type=type(e).__name__, msg=str(e), line=chain[-1]['line'] if chain else None, chain=chain)
+        err = dict(kind='runtime', type=type(e).__name__, msg=safe_text(e), line=chain[-1]['line'] if chain else None, chain=chain)
         try:
             if last is not None:
                 fr = last.tb_frame; scope = dict(vars(builtins)); scope.update(fr.f_globals); scope.update(fr.f_locals)
@@ -652,7 +678,7 @@ def run(code, limit=3000, depth_limit=200):
                 elif isinstance(e, AttributeError) and getattr(e, 'name', None):
                     o = getattr(e, 'obj', None); err['attr'] = e.name; err['otype'] = type(o).__name__
                     err['near'] = difflib.get_close_matches(e.name, [a for a in dir(o) if not a.startswith('_')], 3, 0.6)
-                elif isinstance(e, KeyError) and e.args: err['key'] = repr(e.args[0])
+                elif isinstance(e, KeyError) and e.args: err['key'] = safe_text(repr(e.args[0]))
                 elif isinstance(e, ImportError):
                     err['module'] = getattr(e, 'name', None) or ''
                     err['near'] = difflib.get_close_matches(err['module'], sorted(getattr(sys, 'stdlib_module_names', [])), 3, 0.7)

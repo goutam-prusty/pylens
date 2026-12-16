@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import dynamic from 'next/dynamic'
 import type { Analysis, Done, InputReq, Level, Step } from '@/lib/types'
 import { indexGraph } from '@/lib/graph'
@@ -8,6 +8,7 @@ import { explainStep, diffVars } from '@/lib/explain'
 import { explainError } from '@/lib/errors'
 import { runner, type Fig } from '@/lib/runtime'
 import { readLocal, safeName } from '@/lib/upload'
+import { isDirty, type Session } from '@/lib/session'
 import type { Example } from '@/lib/examples'
 import { BY_ID } from '@/lib/examples'
 import { Console, DataView, ErrorInspector, ExecMap, Explanation, Scrubber, Stack, Timeline, Variables, eventTitle } from './Panels'
@@ -20,21 +21,26 @@ const STARTER = '# Paste Python here, open a file, or choose an example.\nprint(
 type RTab = 'flow' | 'map' | 'memory' | 'data'; type BTab = 'explain' | 'vars' | 'stack' | 'timeline'
 export const DATASETS = ['orders.csv', 'employees.csv', 'departments.csv', 'customers.csv', 'housing.csv', 'monthly_sales.csv', 'docs.json', 'api_response.json']
 
-export default function Workbench({ loaded, dark, pres, setPres, level, setLevel, onHome }: { loaded: Loaded; dark: boolean; pres: boolean; setPres: (b: boolean) => void; level: Level; setLevel: (l: Level) => void; onHome: () => void }) {
-  const [code, setCode] = useState(loaded.code), [base, setBase] = useState(loaded.code), [name, setName] = useState(loaded.name), [ex, setEx] = useState<Example | undefined>(loaded.example)
+export default function Workbench({ loaded, session, dark, pres, setPres, level, setLevel, onHome }: { loaded: Loaded; session: MutableRefObject<Session | null>; dark: boolean; pres: boolean; setPres: (b: boolean) => void; level: Level; setLevel: (l: Level) => void; onHome: () => void }) {
+  /* returning to the same program restores it; a newly chosen program starts from what was loaded */
+  const [kept] = useState(() => (session.current?.nonce === loaded.nonce ? session.current : null))
+  const start: Pick<Session, 'code' | 'base' | 'name' | 'ex'> = kept ?? { code: loaded.code, base: loaded.code, name: loaded.name, ex: loaded.example }
+  const [code, setCode] = useState(start.code), [base, setBase] = useState(start.base), [name, setName] = useState(start.name), [ex, setEx] = useState<Example | undefined>(start.ex)
   const [an, setAn] = useState<Analysis | null>(null), [steps, setSteps] = useState<Step[]>([]), [done, setDone] = useState<Done | null>(null), [status, setStatus] = useState(''), [waiting, setWaiting] = useState<InputReq | null>(null)
   const [figs, setFigs] = useState<Fig[]>([]), [running, setRunning] = useState(false), [cur, setCur] = useState(0), [follow, setFollow] = useState(true), [play, setPlay] = useState(false), [speed, setSpeed] = useState(900)
   const [rtab, setRtab] = useState<RTab>('flow'), [btab, setBtab] = useState<BTab>('explain'), [otab, setOtab] = useState<'out' | 'err'>('out'), [mtab, setMtab] = useState<'code' | RTab | BTab | 'out'>('code')
-  const [fit, setFit] = useState(0), [msg, setMsg] = useState<string | null>(null), [confirm, setConfirm] = useState<null | (() => void)>(null), [drag, setDrag] = useState(false), [userFiles, setUserFiles] = useState<{ name: string; text: string }[]>([])
-  const [quiz, setQuiz] = useState(false), [answered, setAnswered] = useState<Record<number, 'true' | 'false'>>({}), [showFiles, setShowFiles] = useState(false), [undo, setUndo] = useState<string | null>(null)
+  const [fit, setFit] = useState(0), [msg, setMsg] = useState<string | null>(null), [confirm, setConfirm] = useState<null | (() => void)>(null), [drag, setDrag] = useState(false), [userFiles, setUserFiles] = useState<Session['userFiles']>(() => session.current?.userFiles ?? [])
+  const [quiz, setQuiz] = useState(false), [answered, setAnswered] = useState<Record<number, 'true' | 'false'>>({}), [showFiles, setShowFiles] = useState(false), [undo, setUndo] = useState<string | null>(kept?.undo ?? null)
   const [split, setSplit] = useState(42), [vsplit, setVsplit] = useState(62), [pp, setPp] = useState({ vars: true, out: true, map: true }), [wide, setWide] = useState(true)
   const inputs = useRef<string[]>([]), runId = useRef(0), fileIn = useRef<HTMLInputElement>(null), dataIn = useRef<HTMLInputElement>(null)
 
   useEffect(() => { const f = () => setWide(window.innerWidth >= 1024); f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
   const reset = useCallback(() => { runId.current++; if (runner.isBusy) runner.stop(); setSteps([]); setDone(null); setWaiting(null); setFigs([]); setRunning(false); setCur(0); setPlay(false); setAnswered({}); setStatus('') }, [])
   /* load a program from the shell (example / navigator) */
-  useEffect(() => { setCode(loaded.code); setBase(loaded.code); setName(loaded.name); setEx(loaded.example); inputs.current = [...(loaded.example?.inputs ?? [])]; reset(); setOtab('out'); setMtab('code')
-    const f = loaded.example?.focus; setRtab(f === 'data' ? 'data' : f === 'stats' || f === 'ml' ? 'data' : 'flow'); setBtab('explain') }, [loaded.nonce]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { inputs.current = [...(start.ex?.inputs ?? [])]; reset(); setOtab('out'); setMtab('code')
+    const f = start.ex?.focus; setRtab(f === 'data' ? 'data' : f === 'stats' || f === 'ml' ? 'data' : 'flow'); setBtab('explain') }, [loaded.nonce]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { session.current = { nonce: loaded.nonce, code, base, name, ex, undo, userFiles } }, [session, loaded.nonce, code, base, name, ex, undo, userFiles])
+  useEffect(() => () => { if (runner.isBusy) runner.stop() }, [])  // a run left behind would block analysis on return
   /* static analysis (flowchart + syntax + lint) whenever the code changes */
   useEffect(() => { if (running) return; const t = setTimeout(() => { runner.analyze(code).then(setAn).catch(() => {}) }, 350); return () => clearTimeout(t) }, [code, running])
   useEffect(() => { runner.onStatus = s => !running && setStatus(s) }, [running])
@@ -75,7 +81,7 @@ export default function Workbench({ loaded, dark, pres, setPres, level, setLevel
   const submit = (v: string) => { setWaiting(null); runner.submit(v) }
 
   /* program loading, with protection for unsaved edits */
-  const dirty = code !== base && code.trim() !== ''
+  const dirty = isDirty({ code, base })
   const guard = (fn: () => void) => (dirty ? setConfirm(() => fn) : fn())
   const loadText = (text: string, nm: string, e?: Example) => { setCode(text); setBase(text); setName(nm); setEx(e); reset(); setMsg(`Loaded ${nm} (${text.split('\n').length} lines)`); setMtab('code') }
   async function pickFile(f: File | undefined) { if (!f) return; const r = await readLocal(f, 'py'); if (!r.ok) return setMsg(r.msg); guard(() => loadText(r.text, r.name)) }
