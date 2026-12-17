@@ -5,6 +5,7 @@ import { chromium } from 'playwright'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { checkMonacoAssets, recordMonaco } from './monaco_asset.mjs'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const BASE = process.env.BASE || 'http://localhost:3100', PYO = process.env.PYODIDE_DIR || path.join(ROOT, '.cache/pyodide'), MON = process.env.MONACO_DIR || path.join(ROOT, 'node_modules/monaco-editor'), SHOTS = process.env.SHOTS || path.join(ROOT, 'e2e-output')
 const die = msg => { console.error('e2e: ' + msg); process.exit(1) }
@@ -276,12 +277,27 @@ for (const [label, edit] of [['emptied', ''], ['whitespace-only', '  \n\t\n']]) 
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
+await test('the editor file the browser loads is the expected Monaco and DOMPurify', async () => {
+  const p = await newPage(), loaded = recordMonaco(p); await newProgram(p); await p.waitForSelector('.monaco-editor .view-line')
+  const { problems, found } = checkMonacoAssets(await loaded())
+  for (const f of found) console.log(`   browser loaded ${f.file} with DOMPurify ${f.dompurify}`)
+  ok(!problems.length, 'loaded Monaco assets: ' + (problems.join(' | ') || 'as expected'))
+})
+
+await test('placing the cursor in a word highlights its other occurrences', async () => {
+  const p = await newPage(); await newProgram(p); await setCode(p, 'total = 1\nprint(total)\ntotal += 1\n')
+  const marks = '.wordHighlight, .wordHighlightStrong, .wordHighlightText'
+  await p.click('.view-line >> nth=0', { position: { x: 12, y: 8 } })
+  ok(await count(p, marks, 3), 'all three occurrences of "total" are highlighted')
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
 // Leave the editor in the same browser task that scheduled delayed editor work, so the timing does not depend on machine speed.
 for (const [name, schedule] of [['the cursor moves', 'move'], ['it gains focus', 'focus']]) {
   await test(`closing the editor right after ${name} raises no error`, async () => {
     const p = await newPage(); await newProgram(p); await setCode(p, 'total = 1\nprint(total)\n')
     await p.waitForTimeout(500) // let work started by typing finish first
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 10; i++) {
       await p.evaluate(how => {
         document.activeElement?.blur()
         const editor = window.monaco.editor.getEditors()[0]

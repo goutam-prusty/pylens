@@ -64,6 +64,29 @@ test('browser tests are pinned to the Monaco version the app loads', async () =>
   assert.match(read('src/components/CodeEditor.tsx'), /loader\.config\(\{ paths: \{ vs: monacoBase\(\) \} \}\)/, 'the editor must load the pinned version, not the loader default')
 })
 
+test('the expected browser assets match the pinned version and the installed package', async () => {
+  const { MONACO_VERSION } = await import('../src/lib/monaco')
+  const { EXPECTED, checkMonacoAssets } = await import('./monaco_asset.mjs')
+  assert.equal(EXPECTED.monaco, MONACO_VERSION)
+  const locked = JSON.parse(read('package-lock.json')).packages['node_modules/dompurify'].version
+  assert.deepEqual([locked, JSON.parse(read('node_modules/dompurify/package.json')).version], [EXPECTED.dompurify, EXPECTED.dompurify])
+  const url = `https://cdn.jsdelivr.net/npm/monaco-editor@${MONACO_VERSION}/${EXPECTED.asset}`
+  assert.deepEqual(checkMonacoAssets([{ url, body: read('node_modules/monaco-editor/' + EXPECTED.asset) }]).problems, [])
+})
+
+test('the asset check rejects a wrong or unidentifiable DOMPurify, a second copy and a wrong Monaco', async () => {
+  const { EXPECTED, checkMonacoAssets } = await import('./monaco_asset.mjs')
+  const file = (body: string, version = EXPECTED.monaco) => ({ url: `https://cdn.jsdelivr.net/npm/monaco-editor@${version}/${EXPECTED.asset}`, body })
+  const purify = (v: string) => `e.version="${v}",e.removed=[],`
+  const problems = (...files: { url: string; body: string }[]) => checkMonacoAssets(files).problems.join('\n')
+  assert.equal(problems(file(purify(EXPECTED.dompurify))), '')
+  assert.match(problems(file(purify('3.2.7'))), /bundles DOMPurify 3\.2\.7/)
+  assert.match(problems(file(`e.version="${EXPECTED.dompurify}"`)), /identified 0/)
+  assert.match(problems(file(purify(EXPECTED.dompurify) + purify('3.2.7'))), /identified 2/)
+  assert.match(problems(file(purify(EXPECTED.dompurify), '0.55.1')), /requested Monaco 0\.55\.1/)
+  assert.match(problems(), /loaded no Monaco files/)
+})
+
 test('browser-test tools are pinned to exact versions', () => {
   for (const name of ['playwright', 'monaco-editor']) assert.match(declared[name] ?? '', /^\d+\.\d+\.\d+$/, name)
 })

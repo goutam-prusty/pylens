@@ -12,6 +12,7 @@
     "setup:pyodide": "node scripts/setup_pyodide.mjs",
     "test:examples": "node --import tsx tests/run_examples.mjs",
     "test:e2e": "node tests/e2e.mjs",
+    "test:cdn": "node tests/cdn_check.mjs",
     "report": "node --import tsx scripts/coverage_report.mjs",
     "test": "npm run test:py && npm run test:js"
   },
@@ -32,7 +33,7 @@
     "autoprefixer": "^10",
     "eslint": "^8.57.1",
     "eslint-config-next": "^14.2.35",
-    "monaco-editor": "0.55.1",
+    "monaco-editor": "0.58.0",
     "playwright": "1.63.0",
     "postcss": "^8",
     "pyodide": "0.26.4",

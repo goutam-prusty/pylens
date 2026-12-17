@@ -24,9 +24,6 @@ export default function CodeEditor(p: EdProps) {
     const model = e.getModel(); if (model) m.editor.setModelMarkers(model, 'pylens', mk)
   }
   useEffect(paint) // eslint-disable-line react-hooks/exhaustive-deps
-  // occurrencesHighlight is off because Monaco 0.55.1 starts a 50 ms task for it on every cursor move or focus and never
-  // handles that task's promise, so closing the editor in that window throws an uncaught "Canceled". Selecting a word
-  // still highlights its other occurrences. Monaco 0.58.0 handles the promise, so revisit this when upgrading.
   return (<Editor height="100%" language="python" value={p.value} theme={p.dark ? 'vs-dark' : 'light'} onChange={v => p.onChange(v ?? '')} onMount={onMount}
-    options={{ readOnly: p.readOnly, occurrencesHighlight: 'off', minimap: { enabled: false }, fontSize: p.fontSize, glyphMargin: true, scrollBeyondLastLine: false, automaticLayout: true, lineNumbersMinChars: 3, tabSize: 4, wordWrap: 'on', padding: { top: 8 }, ariaLabel: 'Python code editor' }} />)
+    options={{ readOnly: p.readOnly, minimap: { enabled: false }, fontSize: p.fontSize, glyphMargin: true, scrollBeyondLastLine: false, automaticLayout: true, lineNumbersMinChars: 3, tabSize: 4, wordWrap: 'on', padding: { top: 8 }, ariaLabel: 'Python code editor' }} />)
 }

@@ -66,6 +66,7 @@ npm run test:examples   # runs every teaching example; `npm run test:examples --
 npx playwright install chromium
 npm run build && npx next start -p 3100     # leave running, then in a second terminal:
 npm run test:e2e        # screenshots and e2e-results.json go to e2e-output/
+npm run test:cdn        # same server; checks the files cdn.jsdelivr.net actually delivers (needs network)
 ```
 GitHub Actions (`.github/workflows/ci.yml`) runs all of the above for pull requests and pushes to `main`.
 
