@@ -12,6 +12,7 @@
     "setup:pyodide": "node scripts/setup_pyodide.mjs",
     "test:examples": "node --import tsx tests/run_examples.mjs",
     "test:e2e": "node tests/e2e.mjs",
+    "test:cdn": "node tests/cdn_check.mjs",
     "report": "node --import tsx scripts/coverage_report.mjs",
     "test": "npm run test:py && npm run test:js"
   },

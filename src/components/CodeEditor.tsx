@@ -1,7 +1,10 @@
 'use client'
 import { useEffect, useRef } from 'react'
-import Editor, { type OnMount } from '@monaco-editor/react'
+import Editor, { loader, type OnMount } from '@monaco-editor/react'
+import { monacoBase } from '@/lib/monaco'
 import type { LintItem, PyError } from '@/lib/types'
+
+loader.config({ paths: { vs: monacoBase() } })
 
 export interface EdProps { value: string; onChange: (v: string) => void; readOnly: boolean; dark: boolean; cur: number | null; prev: number | null; err: number | null; syntax: PyError | null; lint: LintItem[]; fontSize: number }
 export default function CodeEditor(p: EdProps) {

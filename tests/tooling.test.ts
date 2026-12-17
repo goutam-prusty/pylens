@@ -56,6 +56,62 @@ test('Pyodide is pinned to the same version the app loads in the browser', () =>
   assert.equal(declared.pyodide, used)
 })
 
+test('browser tests are pinned to the Monaco version the app loads', async () => {
+  const { MONACO_VERSION } = await import('../src/lib/monaco')
+  const locked = JSON.parse(read('package-lock.json')).packages['node_modules/monaco-editor'].version
+  const installed = JSON.parse(read('node_modules/monaco-editor/package.json')).version
+  assert.deepEqual({ declared: declared['monaco-editor'], locked, installed }, { declared: MONACO_VERSION, locked: MONACO_VERSION, installed: MONACO_VERSION })
+  assert.match(read('src/components/CodeEditor.tsx'), /loader\.config\(\{ paths: \{ vs: monacoBase\(\) \} \}\)/, 'the editor must load the pinned version, not the loader default')
+})
+
+test('the expected browser assets match the pinned version and the installed package', async () => {
+  const { MONACO_VERSION } = await import('../src/lib/monaco')
+  const { EXPECTED, checkMonacoAssets } = await import('./monaco_asset.mjs')
+  assert.equal(EXPECTED.monaco, MONACO_VERSION)
+  const locked = JSON.parse(read('package-lock.json')).packages['node_modules/dompurify'].version
+  assert.deepEqual([locked, JSON.parse(read('node_modules/dompurify/package.json')).version], [EXPECTED.dompurify, EXPECTED.dompurify])
+  const url = `https://cdn.jsdelivr.net/npm/monaco-editor@${MONACO_VERSION}/${EXPECTED.asset}`
+  assert.deepEqual(checkMonacoAssets([{ url, status: 200, body: read('node_modules/monaco-editor/' + EXPECTED.asset) }]).problems, [])
+})
+
+test('the asset check rejects a wrong or unidentifiable DOMPurify, a second copy and a wrong Monaco', async () => {
+  const { EXPECTED, checkMonacoAssets } = await import('./monaco_asset.mjs')
+  const file = (body: string, version = EXPECTED.monaco) => ({ url: `https://cdn.jsdelivr.net/npm/monaco-editor@${version}/${EXPECTED.asset}`, status: 200, body })
+  const purify = (v: string) => `e.version="${v}",e.removed=[],`
+  const problems = (...files: { url: string; status: number; body: string }[]) => checkMonacoAssets(files).problems.join('\n')
+  assert.equal(problems(file(purify(EXPECTED.dompurify))), '')
+  assert.match(problems(file(purify('3.2.7'))), /bundles DOMPurify 3\.2\.7/)
+  assert.match(problems(file(`e.version="${EXPECTED.dompurify}"`)), /identified 0/)
+  assert.match(problems(file(purify(EXPECTED.dompurify) + purify('3.2.7'))), /identified 2/)
+  assert.match(problems(file(purify(EXPECTED.dompurify), '0.55.1')), /requested Monaco 0\.55\.1/)
+  assert.match(problems(), /loaded no Monaco files/)
+})
+
+test('the asset check rejects unsuccessful HTTP responses, whatever their body says', async () => {
+  const { EXPECTED, checkMonacoAssets } = await import('./monaco_asset.mjs')
+  const url = `https://cdn.jsdelivr.net/npm/monaco-editor@${EXPECTED.monaco}/${EXPECTED.asset}`
+  const body = `e.version="${EXPECTED.dompurify}",e.removed=[],`
+  const check = (status: number) => checkMonacoAssets([{ url, status, body }])
+  for (const status of [200, 203]) assert.deepEqual(check(status).problems, [], `HTTP ${status}`)
+  for (const status of [302, 304, 404, 500]) {
+    const { problems, found } = check(status)
+    assert.ok(problems.includes(`HTTP ${status} for ${url}`), `HTTP ${status}: ${problems.join(' | ') || 'accepted'}`)
+    assert.deepEqual(found, [], `the body of an HTTP ${status} response must not count as an asset`)
+  }
+  // a good editor file does not excuse another Monaco file that failed
+  const other = url.replace(EXPECTED.asset, 'min/vs/loader.js')
+  assert.deepEqual(checkMonacoAssets([{ url, status: 200, body }, { url: other, status: 404, body: '' }]).problems, [`HTTP 404 for ${other}`])
+})
+
+test('recording keeps the status of a response whose body cannot be read, such as a redirect', async () => {
+  const { recordMonaco } = await import('./monaco_asset.mjs')
+  let deliver: (r: unknown) => void = () => {}
+  const loaded = recordMonaco({ on: (_: string, fn: typeof deliver) => { deliver = fn } } as never)
+  const url = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.0.0/min/vs/loader.js'
+  deliver({ url: () => url, status: () => 302, body: () => Promise.reject(new Error('Response body is unavailable for redirect responses')) })
+  assert.deepEqual((await loaded()).map(f => [f.url, f.status, f.body]), [[url, 302, '']])
+})
+
 test('browser-test tools are pinned to exact versions', () => {
   for (const name of ['playwright', 'monaco-editor']) assert.match(declared[name] ?? '', /^\d+\.\d+\.\d+$/, name)
 })

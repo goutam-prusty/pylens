@@ -55,6 +55,8 @@ jobs:
           npx next start -p 3100 > e2e-output/server.log 2>&1 &
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3100 && break; sleep 1; done
           npm run test:e2e
+      - name: Check the Monaco files the real CDN delivers
+        run: npm run test:cdn
       - name: Keep diagnostics when something failed
         if: failure()
         uses: actions/upload-artifact@v6
