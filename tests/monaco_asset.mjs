@@ -6,13 +6,17 @@ export const EXPECTED = { monaco: '0.58.0', dompurify: '3.4.17', asset: 'min/vs/
 // DOMPurify's factory assigns `x.version="1.2.3",x.removed=[]`; the pair tells it apart from other version strings.
 const BUNDLED = /\b([\w$]+)\.version=["'`](\d+\.\d+\.\d+)["'`],\1\.removed=\[\]/g
 
-/** files: [{ url, body }] for every Monaco response the page received. Returns { problems, found }. */
+// any 2xx; redirects and errors are not assets, whatever their body says
+const succeeded = status => status >= 200 && status < 300
+
+/** files: [{ url, status, body }] for every Monaco response the page received. Returns { problems, found }. */
 export function checkMonacoAssets(files) {
   const problems = [], found = []
   if (!files.length) problems.push('the page loaded no Monaco files')
-  for (const { url, body } of files) {
+  for (const { url, status, body } of files) {
     const [, version = 'unknown', file = url] = url.match(/\/monaco-editor@([^/]+)\/([^?#]+)/) ?? []
     if (version !== EXPECTED.monaco) problems.push(`requested Monaco ${version}, expected ${EXPECTED.monaco}: ${url}`)
+    if (!succeeded(status)) { problems.push(`HTTP ${status} for ${url}`); continue }
     for (const m of body.matchAll(BUNDLED)) found.push({ file, dompurify: m[2] })
   }
   if (found.length !== 1) problems.push(`expected one bundled DOMPurify in the loaded files, identified ${found.length}`)
@@ -26,6 +30,11 @@ export function checkMonacoAssets(files) {
 /** Records every Monaco response of a page; call the result once the editor is up. */
 export function recordMonaco(page) {
   const pending = []
-  page.on('response', r => { if (r.url().includes('/monaco-editor@')) pending.push(r.body().then(b => ({ url: r.url(), status: r.status(), bytes: b, body: b.toString('utf8') }))) })
+  page.on('response', r => {
+    if (!r.url().includes('/monaco-editor@')) return
+    const status = r.status(), keep = b => ({ url: r.url(), status, bytes: b, body: b.toString('utf8') })
+    // an unsuccessful response is reported by its status; its body may be unreadable (redirects) and is not needed
+    pending.push(succeeded(status) ? r.body().then(keep) : Promise.resolve(keep(Buffer.alloc(0))))
+  })
   return () => Promise.all(pending)
 }
