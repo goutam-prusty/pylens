@@ -44,7 +44,7 @@ export function derive(steps: Step[], gi: GraphIndex): Derived {
   const info: StepInfo[] = [], vedges = new Map<string, VEdge>(), visits = new Map<string, number[]>(), edgeUse = new Map<string, number[]>(), excSteps: number[] = []
   const lastNode = new Map<number, string>(), acts = new Map<string, Act>()
   let lastExc: { node: string; fid: number } | null = null
-  const use = (id: string, i: number) => { const a = edgeUse.get(id); if (a) a.push(i); else edgeUse.set(id, [i]) }
+  const addUse = (id: string, i: number) => { const a = edgeUse.get(id); if (a) a.push(i); else edgeUse.set(id, [i]) }
   const virt = (kind: VEdge['kind'], s: string, t: string) => { const id = `${kind[0]}:${s}>${t}`; if (!vedges.has(id)) vedges.set(id, { id, source: s, target: t, kind }); return id }
   let I = 0, lastClosedN: number | null = null
   const closeFrom = (fromN: GNode | undefined, node: GNode, fid: number, how: 'break' | 'done') => {
@@ -68,25 +68,25 @@ export function derive(steps: Step[], gi: GraphIndex): Derived {
     else if (s.event === 'call') {
       const caller = parent ? lastNode.get(parent.fid) ?? null : null
       inf.trans = 'call'; inf.from = caller; inf.callerNode = caller
-      if (caller) { const v = virt('call', caller, nodeId); inf.edges.push(v); use(v, i) }
+      if (caller) { const v = virt('call', caller, nodeId); inf.edges.push(v); addUse(v, i) }
     } else if (s.event === 'return') {
       inf.trans = node.kind === 'end' ? 'end' : 'return'
-      if (from) { const e = gi.between.get(from + '>' + nodeId); if (e) { inf.edges.push(e.id); use(e.id, i) } }
+      if (from) { const e = gi.between.get(from + '>' + nodeId); if (e) { inf.edges.push(e.id); addUse(e.id, i) } }
       if (node.kind === 'end') closeFrom(fromN, node, top.fid, 'done')
       if (node.kind === 'funcend' && parent) {
         const back = lastNode.get(parent.fid) ?? null
-        if (back) { inf.returnTo = back; const v = virt('return', nodeId, back); inf.edges.push(v); use(v, i) }
+        if (back) { inf.returnTo = back; const v = virt('return', nodeId, back); inf.edges.push(v); addUse(v, i) }
       }
       for (const [k, a] of acts) if (k.endsWith('@' + top.fid)) { if (!a.closed) a.closedAt = i; a.closed = true }
     } else if (s.event === 'exception') {
       inf.trans = 'exception'; excSteps.push(i)
-      if (from && from !== nodeId) { const e = gi.between.get(from + '>' + nodeId); if (e) { inf.edges.push(e.id); use(e.id, i) } }
+      if (from && from !== nodeId) { const e = gi.between.get(from + '>' + nodeId); if (e) { inf.edges.push(e.id); addUse(e.id, i) } }
       lastExc = { node: nodeId, fid: top.fid }
     } else { // 'line'
       if (lastExc && (lastExc.node !== nodeId || lastExc.fid !== top.fid)) {
         inf.trans = 'caught'; inf.from = lastExc.node
         const e = gi.between.get(lastExc.node + '>' + nodeId)
-        const id = e && e.kind === 'exc' ? e.id : virt('exc', lastExc.node, nodeId); inf.edges.push(id); use(id, i)
+        const id = e && e.kind === 'exc' ? e.id : virt('exc', lastExc.node, nodeId); inf.edges.push(id); addUse(id, i)
         lastExc = null
       } else if (!from) inf.trans = 'next'
       else if (from === nodeId) inf.trans = 'again'
@@ -94,10 +94,10 @@ export function derive(steps: Step[], gi: GraphIndex): Derived {
         lastExc = null
         let e = gi.between.get(from + '>' + nodeId)
         if (!e) { // pass-through marker nodes without a line of their own (e.g. "finally")
-          for (const o of gi.out.get(from) ?? []) { const m = gi.node.get(o.target); if (m && m.line == null && m.kind === 'finally') { const e2 = gi.between.get(o.target + '>' + nodeId); if (e2) { inf.edges.push(o.id); use(o.id, i); e = e2; break } } }
+          for (const o of gi.out.get(from) ?? []) { const m = gi.node.get(o.target); if (m && m.line == null && m.kind === 'finally') { const e2 = gi.between.get(o.target + '>' + nodeId); if (e2) { inf.edges.push(o.id); addUse(o.id, i); e = e2; break } } }
         }
         if (e) {
-          inf.edges.push(e.id); use(e.id, i)
+          inf.edges.push(e.id); addUse(e.id, i)
           const sibs = (gi.out.get(e.source) ?? []).filter(x => x.id !== e.id && ['true', 'false', 'loop', 'exit'].includes(x.kind))
           if (e.kind === 'true' || e.kind === 'false') {
             if (fromN?.kind === 'while') {
@@ -119,7 +119,7 @@ export function derive(steps: Step[], gi: GraphIndex): Derived {
           else if (e.kind === 'break') { inf.trans = 'loop-exit'; inf.how = 'break' }
           if (!isHdr(node) && fromN) { const how = closeFrom(fromN, node, top.fid, 'break'); if (how) { if (inf.how == null) inf.how = how; if (inf.exitN == null) inf.exitN = lastClosedN; if (inf.trans === 'next') inf.trans = 'loop-exit' } }
         } else {
-          inf.trans = 'jump'; const v = virt('jump', from, nodeId); inf.edges.push(v); use(v, i)
+          inf.trans = 'jump'; const v = virt('jump', from, nodeId); inf.edges.push(v); addUse(v, i)
           if (fromN) { const how = closeFrom(fromN, node, top.fid, 'break'); if (how) { inf.how = how; inf.exitN = lastClosedN } }
         }
       }

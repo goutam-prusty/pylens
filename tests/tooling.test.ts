@@ -144,3 +144,16 @@ test('no browser assertion is made unconditionally true', () => {
 test('failed browser actions are never silently swallowed', () => {
   assert.deepEqual(e2eLines(l => /\.(click|setInputFiles|fill|press)\([^)]*\)\.catch\(/.test(l)), [])
 })
+
+// Checks what npm actually resolved, including nested copies, not what package.json asks for.
+test('no locked copy of next or sharp is in a known critical range', () => {
+  // next: fixes through the 2026-12-15 release. sharp: GHSA-2464-fhr4-w9xw asks for 0.35.5 or later.
+  const floors: Record<string, string> = { next: '15.5.31', sharp: '0.35.5' }
+  const lock: Record<string, { version: string }> = JSON.parse(read('package-lock.json')).packages
+  for (const [name, floor] of Object.entries(floors)) {
+    const copies = Object.entries(lock).filter(([p]) => p.endsWith(`node_modules/${name}`))
+    assert.ok(copies.length, `${name} is missing from the lockfile`)
+    for (const [p, { version }] of copies)
+      assert.ok(version.localeCompare(floor, 'en', { numeric: true }) >= 0, `${p} is ${version}, needs ${floor} or later`)
+  }
+})

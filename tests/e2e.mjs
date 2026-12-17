@@ -311,6 +311,16 @@ for (const [name, schedule] of [['the cursor moves', 'move'], ['it gains focus',
   })
 }
 
+// Several critical Next.js advisories are in the image optimizer. PyLens does not use it, so the server must not expose it.
+await test('the unused image optimizer endpoint is not served', async () => {
+  for (const url of ['/datasets', '/favicon.ico', 'https://example.com/a.png']) {
+    const r = await fetch(`${BASE}/_next/image?url=${encodeURIComponent(url)}&w=64&q=75`)
+    ok(r.status === 404, `/_next/image for ${url} answered ${r.status}, expected 404`)
+  }
+  const page = await fetch(BASE)
+  ok(page.headers.get('cross-origin-opener-policy') === 'same-origin' && page.headers.get('cross-origin-embedder-policy') === 'require-corp', 'cross-origin isolation headers are still sent')
+})
+
 await browser.close()
 if (!results.length) die(`no checks ran (ONLY=${process.env.ONLY ?? ''})`)
 const fail = results.filter(r => !r.pass); console.log(`\n${results.length - fail.length}/${results.length} checks passed`); fs.writeFileSync(SHOTS + '/e2e-results.json', JSON.stringify(results, null, 1)); for (const f of fail) console.log(`  FAILED: ${f.t} → ${f.msg}`)
