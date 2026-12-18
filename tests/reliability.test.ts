@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { EventEmitter } from 'node:events'
 import { indexGraph } from '../src/lib/graph'
 import { derive } from '../src/lib/derive'
 import { explainStep } from '../src/lib/explain'
@@ -105,4 +106,18 @@ test('generator closed or thrown into: explained as that, never as "another valu
 test('generator creation note appears only where the generator is just created', () => {
   const { gi } = load('gen_calls'), notes = [...gi.node.values()].filter(n => n.feats.includes('gencall')).map(n => n.line)
   assert.deepEqual(notes, [3])
+})
+
+test('Monaco asset recorder: a page closing mid-read is not an unhandled rejection, but the checking test still fails', async () => {
+  const { recordMonaco } = await import('./monaco_asset.mjs')
+  const page = new EventEmitter()
+  const unhandled: unknown[] = [], onUnhandled = (e: unknown) => unhandled.push(e)
+  process.on('unhandledRejection', onUnhandled)
+  try {
+    const done = recordMonaco(page)
+    page.emit('response', { url: () => 'https://x/monaco-editor@0.58.0/min/vs/a.js', status: () => 200, body: () => Promise.reject(new Error('Target page, context or browser has been closed')) })
+    await new Promise(r => setTimeout(r, 50))              // nobody awaits `done` yet: this used to crash the browser suite
+    assert.deepEqual(unhandled, [])
+    await assert.rejects(done(), /has been closed/)         // whoever does await the result still sees the failure
+  } finally { process.off('unhandledRejection', onUnhandled) }
 })
