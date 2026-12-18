@@ -53,15 +53,20 @@ function Camera({ x, y, follow, tick }: { x: number; y: number; follow: boolean;
 function Fit({ nonce, sig }: { nonce: number; sig: string }) { const rf = useReactFlow(); useEffect(() => { const t = setTimeout(() => rf.fitView({ padding: .12, duration: 250, maxZoom: 1.1 }), 60); return () => clearTimeout(t) }, [nonce, sig]) /* eslint-disable-line react-hooks/exhaustive-deps */; return null }
 
 export interface FlowProps { gi: GraphIndex; d: Derived; info: StepInfo[]; cur: number; follow: boolean; fitNonce: number; waitingNode: string | null; errNode: string | null; onNode: (id: string) => void; big?: boolean }
+/* panActivationKeyCode is off: React Flow claims Space for panning unless focus is in an input or contenteditable, and Monaco's
+   input element is neither, so Space could not be typed in the editor. Dragging the background still pans. */
 function Inner({ gi, d, info, cur, follow, fitNonce, waitingNode, errNode, onNode }: FlowProps) {
   const lay: Layout = useMemo(() => layoutGraph(gi.g), [gi])
   const inf = info[cur], ek = useRef(0)
   const nodes = useMemo(() => {
-    const out: Node[] = lay.scopes.map(s => ({ id: 'scope:' + s.name, type: 'scope', position: { x: s.x, y: s.y }, data: { name: s.name, w: s.w, h: s.h }, draggable: false, selectable: false, zIndex: -1 }))
+    const out: Node[] = lay.scopes.map(s => ({ id: 'scope:' + s.name, type: 'scope', position: { x: s.x, y: s.y }, data: { name: s.name, w: s.w, h: s.h }, width: s.w, height: s.h, measured: { width: s.w, height: s.h }, draggable: false, selectable: false, zIndex: -1 }))
     for (const n of gi.g.nodes) { const p = lay.nodes.get(n.id); if (!p) continue
       const visits = countUpTo(d.visits.get(n.id), cur), isCur = inf?.node === n.id, loopIt = inf && (inf.self?.id === n.id ? inf.self.n : inf.loops.find(l => l.id === n.id)?.n)
       const hasRun = visits > 0, reachable = n.kind === 'start' || n.kind === 'funcstart' || gi.inn.get(n.id)?.length
-      out.push({ id: n.id, type: 'fc', position: { x: p.x - p.w / 2, y: p.y - p.h / 2 }, draggable: false, width: p.w, height: p.h,
+      /* `measured` must be set. React Flow is given new node objects on every step, and without it each one discards the handle
+         positions it had measured: every edge vanished until a ResizeObserver reported again, and if the next step landed between
+         that report and the repaint, the edges never came back (issue #11). */
+      out.push({ id: n.id, type: 'fc', position: { x: p.x - p.w / 2, y: p.y - p.h / 2 }, draggable: false, width: p.w, height: p.h, measured: { width: p.w, height: p.h },
         data: { n, st: errNode === n.id && isCur ? 'err' : isCur ? 'cur' : hasRun ? 'seen' : 'idle', visits, iter: (n.kind === 'for' || n.kind === 'while') && hasRun && inf?.self?.id === n.id ? (inf.self.n ? `${inf.self.n} done` : 'starting') : '', w: p.w, h: p.h, wait: waitingNode === n.id && isCur, dead: !reachable } satisfies FD })
       void loopIt }
     return out }, [gi, lay, d, cur, inf, errNode, waitingNode])
@@ -74,11 +79,11 @@ function Inner({ gi, d, info, cur, follow, fitNonce, waitingNode, errNode, onNod
     for (const e of gi.g.edges as GEdge[]) { const le = lay.edges.get(e.id); if (!le || le.points.length < 2) continue; mk(e.id, e.source, e.target, roundedPath(le.points), le.lx, le.ly, e.label, e.kind, false) }
     let bend = 0
     for (const v of d.vedges.values()) { if (countUpTo(d.edgeUse.get(v.id), cur) === 0) continue; const a = lay.nodes.get(v.source), b = lay.nodes.get(v.target); if (!a || !b) continue
-      const c = connector(a, b, (bend++ % 3) * 6 - 6); mk(v.id, v.source, v.target, c.d, c.mx, c.my, v.kind === 'call' ? 'call' : v.kind === 'return' ? 'return' : v.kind === 'exc' ? 'error' : null, v.kind === 'exc' ? 'exc' : v.kind, true) }
+      const c = connector(a, b, (bend++ % 3) * 6 - 6); mk(v.id, v.source, v.target, c.d, c.mx, c.my, v.label ?? (v.kind === 'call' ? 'call' : v.kind === 'return' ? 'return' : v.kind === 'exc' ? 'error' : null), v.kind === 'exc' ? 'exc' : v.kind, true) }
     return out }, [gi, lay, d, cur, inf])
   const p = inf ? lay.nodes.get(inf.node) : undefined
   return (
-    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} minZoom={.15} maxZoom={1.6} fitView fitViewOptions={{ padding: .12, maxZoom: 1.1 }}
+    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} panActivationKeyCode={null} minZoom={.15} maxZoom={1.6} fitView fitViewOptions={{ padding: .12, maxZoom: 1.1 }}
       onNodeClick={(_, n) => n.type === 'fc' && onNode(n.id)} proOptions={{ hideAttribution: false }} aria-label="Program flowchart">
       {p && <Camera x={p.x} y={p.y} follow={follow} tick={cur} />}<Fit nonce={fitNonce} sig={String(gi.g.nodes.length)} />
     </ReactFlow>)

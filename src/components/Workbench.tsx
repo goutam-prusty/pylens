@@ -9,6 +9,7 @@ import { explainError } from '@/lib/errors'
 import { runner, type Fig } from '@/lib/runtime'
 import { readLocal, safeName } from '@/lib/upload'
 import { isDirty, type Session } from '@/lib/session'
+import { isShortcut } from '@/lib/keys'
 import type { Example } from '@/lib/examples'
 import { BY_ID } from '@/lib/examples'
 import { Console, DataView, ErrorInspector, ExecMap, Explanation, Scrubber, Stack, Timeline, Variables, eventTitle } from './Panels'
@@ -66,11 +67,13 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
 
   async function ensureFiles(e?: Example) { const need = new Set([...(e?.datasets ?? []), ...DATASETS.filter(n => code.includes(n))]); const files = [...userFiles]
     for (const n of need) if (!files.some(f => f.name === n)) { const r = await fetch('/datasets/' + n); if (r.ok) files.push({ name: n, text: await r.text() }) }
-    if (files.length) await runner.files(files) }
+    await runner.files(files) }   // always sent, even when empty: that is what deletes removed files
   async function run() {
     reset(); const id = ++runId.current; setRunning(true); setFollow(true); setStatus('Starting…'); setMtab('flow')
     try { setAn(await runner.analyze(code)) } catch { /* the run reports any problem itself */ }
-    try { await ensureFiles(ex) } catch { /* files are optional */ }
+    try { await ensureFiles(ex) } catch {
+      /* The files could not be brought up to date. Restart Python rather than run it against removed or outdated data. */
+      runner.stop() }
     try {
       inputs.current = inputs.current.length || !ex?.inputs ? inputs.current : [...ex.inputs]
       const r = await runner.run(code, { onStatus: setStatus, onSteps: b => id === runId.current && setSteps(p => [...p, ...b]), onFigure: f => setFigs(p => [...p, f]), onInput: q => { setWaiting(q); const pre = inputs.current.shift(); if (pre !== undefined && ex?.inputs) setTimeout(() => { setWaiting(null); runner.submit(pre) }, 250) } })
@@ -86,9 +89,11 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   const loadText = (text: string, nm: string, e?: Example) => { setCode(text); setBase(text); setName(nm); setEx(e); reset(); setMsg(`Loaded ${nm} (${text.split('\n').length} lines)`); setMtab('code') }
   async function pickFile(f: File | undefined) { if (!f) return; const r = await readLocal(f, 'py'); if (!r.ok) return setMsg(r.msg); guard(() => loadText(r.text, r.name)) }
   async function pickData(fl: FileList | null) { if (!fl) return; for (const f of Array.from(fl)) { const r = await readLocal(f, 'data'); if (!r.ok) { setMsg(r.msg); continue } const nm = safeName(r.name); setUserFiles(p => [...p.filter(q => q.name !== nm), { name: nm, text: r.text }]); setMsg(`Dataset ${nm} is ready: open it with the file name "${nm}". It stays in your browser.`) } }
+  /* a run in progress (for example paused at input()) could still open the file, so it is stopped */
+  const removeFile = (nm: string) => { setUserFiles(p => p.filter(q => q.name !== nm)); const stopped = running; if (stopped) reset(); setMsg(`Removed ${nm}.${stopped ? ' The running program was stopped.' : ''}`) }
   const applyFix = (line: number, text: string) => { setUndo(code); const L = code.split('\n'); L[line - 1] = text; setCode(L.join('\n')); reset(); setMsg('Change applied. Use “Undo change” to go back.') }
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(t) }, [msg])
-  useEffect(() => { const k = (e: KeyboardEvent) => { const t = e.target as HTMLElement; if (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.closest('.monaco-editor')) return
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (!isShortcut(e)) return
     if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1) } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1) } else if (e.key === ' ') { e.preventDefault(); setPlay(p => !p) } else if (e.key === 'Escape' && pres) setPres(false) }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [cur, go, pres, setPres])
 
@@ -114,7 +119,7 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
     vars: s ? <Variables s={s} prev={steps[c - 1]} /> : <Empty t="No variables yet." />, stack: s ? <Stack s={s} /> : <Empty t="No call stack yet." />,
     timeline: d && gi ? <Timeline steps={steps} info={d.info} gi={gi} cur={c} onPick={go} /> : <Empty t="The timeline fills in as the program runs." /> }
   const outPanel = otab === 'out' ? (<div><Console out={outText} upto={waiting && c === last ? outText.length : s ? Math.min(s.out, outText.length || s.out) : 0} prevUpto={steps[c - 1]?.out ?? 0} ins={done?.ins ?? []} waiting={waiting && c === last ? waiting : null} onSubmit={submit} supported={runner.inputSupported} />
-    {figs.filter(f => f.step <= c || done).map((f, i) => <figure key={i} className="fig"><img src={'data:image/png;base64,' + f.png} alt={f.title || 'Matplotlib figure'} /><figcaption>Rendered by real Matplotlib{f.title ? ` · ${f.title}` : ''}</figcaption></figure>)}</div>)
+    {figs.filter(f => f.step <= c || (!!done && c === last)).map((f, i) => <figure key={i} className="fig"><img src={'data:image/png;base64,' + f.png} alt={f.title || 'Matplotlib figure'} /><figcaption>Rendered by real Matplotlib{f.title ? ` · ${f.title}` : ''}</figcaption></figure>)}</div>)
     : <ErrorInspector r={report} lint={an && an.ok ? an.lint : []} code={code} onApply={applyFix} />
   const tabs = (items: [string, string, boolean?][], v: string, set: (x: never) => void) => <div className="tabs" role="tablist">{items.map(([id, l, badge]) => <button key={id} role="tab" aria-selected={v === id} onClick={() => set(id as never)} className={v === id ? 'on' : ''}>{l}{badge && <i className="dot" />}</button>)}</div>
 
@@ -144,7 +149,7 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
     {confirm && <div className="modal" role="dialog" aria-modal="true"><div className="card"><h3 className="font-semibold">Discard your changes?</h3><p className="my-2 text-sm text-muted">Your edits to “{name}” will be replaced. This cannot be undone.</p><div className="flex justify-end gap-2"><button className="btn" onClick={() => setConfirm(null)}>Keep editing</button><button className="btn-primary" onClick={() => { const f = confirm; setConfirm(null); f() }} data-testid="confirm-discard">Discard and continue</button></div></div></div>}
     {showFiles && <div className="modal" role="dialog" aria-modal="true"><div className="card w-[min(32rem,92vw)]"><div className="flex justify-between"><h3 className="font-semibold">Data files in the browser file system</h3><button onClick={() => setShowFiles(false)} aria-label="Close">✕</button></div>
       <p className="my-2 text-sm text-muted">Use the file name in your code, e.g. <code>pd.read_csv(&quot;orders.csv&quot;)</code>. Files are held in memory in your browser and are never uploaded.</p>
-      <div className="max-h-48 overflow-auto text-sm"><b>Sample datasets (synthetic)</b><ul className="mono">{DATASETS.map(n => <li key={n}>{n}</li>)}</ul>{userFiles.length > 0 && <><b>Your files</b><ul className="mono">{userFiles.map(f => <li key={f.name}>{f.name} <button className="text-bad" onClick={() => setUserFiles(p => p.filter(q => q.name !== f.name))}>remove</button></li>)}</ul></>}</div>
+      <div className="max-h-48 overflow-auto text-sm"><b>Sample datasets (synthetic)</b><ul className="mono">{DATASETS.map(n => <li key={n}>{n}</li>)}</ul>{userFiles.length > 0 && <><b>Your files</b><ul className="mono">{userFiles.map(f => <li key={f.name}>{f.name} <button className="text-bad" onClick={() => removeFile(f.name)}>remove</button></li>)}</ul></>}</div>
       <button className="btn-primary mt-2" onClick={() => dataIn.current?.click()}>⬆ Add CSV / JSON from my computer</button></div></div>}
     <div hidden>{isMap(undefined)}</div></>)
   void diffVars; void eventTitle; void BY_ID
