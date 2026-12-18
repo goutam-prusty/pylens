@@ -9,6 +9,17 @@ progs = {
  'recursion': 'def fact(n):\n    if n <= 1:\n        return 1\n    return n * fact(n - 1)\n\nprint(fact(3))\n',
  'caught': 'try:\n    x = 1 / 0\nexcept ZeroDivisionError:\n    x = 0\nprint(x)\n',
  'alias': 'a = [1, 2]\nb = a\nb.append(3)\nx = 5\nx = 6\n',
+ 'generator': 'def count(n):\n    i = 0\n    while i < n:\n        yield i\n        i += 1\n\nfor v in count(2):\n    print(v)\nprint("end")\n',
+ 'exit': 'import sys\nprint("a")\nsys.exit(0)\nprint("b")\n',
+ 'exit_except_exception': 'import sys\ntry:\n    sys.exit(0)\nexcept Exception:\n    print("not here")\n',
+ 'exit_except_other': 'import sys\ntry:\n    sys.exit(0)\nexcept KeyError:\n    print("not here")\n',
+ 'exit_caught': 'import sys\ntry:\n    sys.exit(0)\nexcept SystemExit:\n    print("caught")\nprint("after")\n',
+ 'exit_caught_bare': 'import sys\ntry:\n    sys.exit(0)\nexcept:\n    print("caught")\nprint("after")\n',
+ 'exit_caught_base': 'import sys\ntry:\n    sys.exit(0)\nexcept BaseException:\n    print("caught")\nprint("after")\n',
+ 'gen_close': 'def g():\n    yield 1\n    yield 2\nit = g()\nnext(it)\nit.close()\nprint("ok")\n',
+ 'gen_throw': 'def g():\n    try:\n        yield 1\n    except ValueError:\n        pass\nit = g()\nnext(it)\ntry:\n    it.throw(ValueError("x"))\nexcept StopIteration:\n    pass\n',
+ 'gen_calls': 'def g(n):\n    yield n\nit = g(2)\nt = sum(g(3))\nprint(list(g(1)))\n',
+ 'exit_finally': 'import sys\ntry:\n    sys.exit(0)\nfinally:\n    print("bye")\n',
 }
 out = {}
 for k, code in progs.items():

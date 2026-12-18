@@ -68,11 +68,11 @@ export function Stack({ s }: { s: Step }) {
 /* ---------- timeline ---------- */
 const CAT: Record<string, [string, string]> = { start: ['▶', 'start'], decision: ['◆', 'decision'], loop: ['↻', 'loop'], call: ['⇢', 'function'], return: ['↩', 'function'], output: ['▤', 'output'], input: ['⌨', 'input'], error: ['⚠', 'error'], assign: ['=', 'assign'], end: ['■', 'end'], other: ['·', 'other'] }
 export function catOf(i: StepInfo, s: Step, gi: GraphIndex | null): string {
-  const n = gi?.node.get(i.node); if (s.event === 'exception') return 'error'; if (s.event === 'start') return 'start'; if (i.trans === 'end') return 'end'; if (i.trans === 'call') return 'call'; if (i.trans === 'return') return 'return'
+  const n = gi?.node.get(i.node); if (s.event === 'exception') return 'error'; if (s.event === 'start') return 'start'; if (i.trans === 'end') return 'end'; if (i.trans === 'call' || i.trans === 'resume') return 'call'; if (i.trans === 'return' || i.trans === 'yield') return 'return'; if (i.trans === 'exit') return i.exitCaught ? 'error' : 'end'
   if (n?.kind === 'if') return 'decision'; if (n?.kind === 'for' || n?.kind === 'while') return 'loop'; return n?.kind === 'input' ? 'input' : n?.kind === 'output' ? 'output' : n?.kind === 'assign' ? 'assign' : 'other' }
 export function eventTitle(k: number, steps: Step[], info: StepInfo[], gi: GraphIndex | null, cur: number): string {
   const s = steps[k], i = info[k], n = gi?.node.get(i.node)
-  if (s.event === 'start') return 'Program starts'; if (s.event === 'call') return `Enter ${i.fn}()`; if (s.event === 'return') return i.trans === 'end' ? 'Program finishes' : `Return from ${i.fn}()`
+  if (s.event === 'start') return 'Program starts'; if (s.event === 'call') return s.gen ? `Start generator ${i.fn}()` : `Enter ${i.fn}()`; if (s.event === 'yield') return `${i.fn}() yields ${s.ret ? txt(s.ret, s.heap) : 'None'} and pauses`; if (s.event === 'resume') return s.via ? `${i.fn}() is ${s.via === 'close' ? 'closed' : 'thrown into'}` : `${i.fn}() resumes`; if (s.event === 'exit') return i.exitCaught ? 'SystemExit raised (sys.exit)' : 'Program exits (sys.exit)'; if (s.gen && s.event === 'return') return `Generator ${i.fn}() ${s.closed ? 'is closed' : 'finishes'}`; if (s.event === 'return') return i.trans === 'end' ? 'Program finishes' : `Return from ${i.fn}()`
   if (s.event === 'exception') return `Error: ${s.exc}`
   let t = n?.title ?? `Line ${s.line}`; const nx = info[k + 1]
   if (k < cur && nx && n?.kind === 'if' && nx.decision === i.node && nx.branch) t += ` → ${nx.branch === 'true' ? 'True' : 'False'}`
@@ -100,7 +100,7 @@ export function ExecMap({ steps, info, gi, cur, d, onPick }: { steps: Step[]; in
   const path: number[] = []; for (let k = 0; k <= cur; k++) if (k === 0 || info[k].trans !== 'again') path.push(k)
   const show = path.slice(-14), hidden = path.length - show.length, inf = info[cur], n = gi.node.get(inf.node)!
   const prevN = cur > 0 ? gi.node.get(info[cur - 1].node) : null, nexts = (gi.out.get(inf.node) ?? []).filter(e => e.kind !== 'back' || true)
-  const lbl = (k: number) => { const t = info[k].trans; return t === 'branch' ? (info[k].branch === 'true' ? '✓ True' : '✗ False') : t === 'loop-back' ? '↻ repeat' : t === 'loop-exit' ? 'done' : t === 'loop-enter' ? 'enter' : t === 'loop-repeat' ? '↻ again' : t === 'call' ? '⇢ call' : t === 'return' ? '↩ return' : t === 'caught' ? '⚠ caught' : '' }
+  const lbl = (k: number) => { const t = info[k].trans; return t === 'branch' ? (info[k].branch === 'true' ? '✓ True' : '✗ False') : t === 'loop-back' ? '↻ repeat' : t === 'loop-exit' ? 'done' : t === 'loop-enter' ? 'enter' : t === 'loop-repeat' ? '↻ again' : t === 'call' ? '⇢ call' : t === 'return' ? '↩ return' : t === 'yield' ? '⏸ yield' : t === 'resume' ? '⏵ resume' : t === 'exit' ? 'exit' : t === 'caught' ? '⚠ caught' : '' }
   const skipped = inf.skipped ? inf.skipped.lines.map(([a, b]) => a === b ? `line ${a}` : `lines ${a}–${b}`).join(', ') : null
   const loop = inf.loops[inf.loops.length - 1] ?? inf.self
   return (<div data-testid="execmap">

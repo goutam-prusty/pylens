@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import Editor, { loader, type OnMount } from '@monaco-editor/react'
 import { monacoBase } from '@/lib/monaco'
 import type { LintItem, PyError } from '@/lib/types'
+import { lintMessage } from '@/lib/errors'
 
 loader.config({ paths: { vs: monacoBase() } })
 
@@ -20,7 +21,7 @@ export default function CodeEditor(p: EdProps) {
     if (p.cur) e.revealLineInCenterIfOutsideViewport(p.cur)
     const mk = [] as { severity: number; message: string; startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number }[]
     if (p.syntax?.line) mk.push({ severity: m.MarkerSeverity.Error, message: `${p.syntax.type}: ${p.syntax.msg}`, startLineNumber: p.syntax.line, startColumn: p.syntax.col ?? 1, endLineNumber: p.syntax.endLine ?? p.syntax.line, endColumn: p.syntax.endCol ?? 1000 })
-    for (const l of p.lint) mk.push({ severity: m.MarkerSeverity.Info, message: 'Possible mistake: ' + l.code, startLineNumber: l.line, startColumn: 1, endLineNumber: l.end, endColumn: 1000 })
+    for (const l of p.lint) mk.push({ severity: m.MarkerSeverity.Info, message: lintMessage(l), startLineNumber: l.line, startColumn: 1, endLineNumber: l.end, endColumn: 1000 })
     const model = e.getModel(); if (model) m.editor.setModelMarkers(model, 'pylens', mk)
   }
   useEffect(paint) // eslint-disable-line react-hooks/exhaustive-deps
