@@ -2,13 +2,14 @@
 // input() blocks here via Atomics.wait on a SharedArrayBuffer, so the Python stack is preserved while the UI shows live state.
 importScripts("https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js");
 let ready = null;
+let mounted = [];   // data files this page has put into Python's file system
 const post = (o) => postMessage(o);
 function boot() {
   if (!ready) {
     post({ type: "status", msg: "Loading Python runtime (first run only)…" });
     ready = (async () => {
       const p = await loadPyodide();
-      p.runPython(await (await fetch("/tracer.py?v=5")).text());
+      p.runPython(await (await fetch("/tracer.py?v=8")).text());
       return p;
     })().catch((e) => { ready = null; throw e; });
   }
@@ -19,7 +20,14 @@ onmessage = async (e) => {
   try {
     const py = await boot();
     if (m.cmd === "warm") { post({ type: "ready" }); return; }
-    if (m.cmd === "files") { for (const f of m.files) py.FS.writeFile("/home/pyodide/" + f.name, f.text); post({ type: "files", rid: m.rid }); return; }
+    if (m.cmd === "files") {
+      // The list is the complete set: anything mounted earlier and no longer listed (removed by the user) is deleted.
+      const keep = new Set(m.files.map((f) => f.name));
+      for (const name of mounted) if (!keep.has(name)) { try { py.FS.unlink("/home/pyodide/" + name); } catch (_) { /* the program already removed it */ } }
+      mounted = [...keep];
+      for (const f of m.files) py.FS.writeFile("/home/pyodide/" + f.name, f.text);
+      post({ type: "files", rid: m.rid }); return;
+    }
     if (m.cmd === "analyze") { py.globals.set("USER_CODE", m.code); post({ type: "analysis", rid: m.rid, result: py.runPython("analyze(USER_CODE)") }); return; }
     if (m.cmd === "run") {
       py.globals.set("USER_CODE", m.code);

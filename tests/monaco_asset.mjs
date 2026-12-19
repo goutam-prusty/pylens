@@ -34,7 +34,11 @@ export function recordMonaco(page) {
     if (!r.url().includes('/monaco-editor@')) return
     const status = r.status(), keep = b => ({ url: r.url(), status, bytes: b, body: b.toString('utf8') })
     // an unsuccessful response is reported by its status; its body may be unreadable (redirects) and is not needed
-    pending.push(succeeded(status) ? r.body().then(keep) : Promise.resolve(keep(Buffer.alloc(0))))
+    const read = succeeded(status) ? r.body().then(keep) : Promise.resolve(keep(Buffer.alloc(0)))
+    // Every test page records, but only one test awaits the result. If another page closes while its body is being read, that
+    // rejection must not crash the whole run as unhandled. `read` itself stays rejected, so a test that does await it still fails.
+    read.catch(() => {})
+    pending.push(read)
   })
   return () => Promise.all(pending)
 }

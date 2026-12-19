@@ -1,7 +1,7 @@
 # PyLens tracer + static analyzer. Runs inside Pyodide (a Web Worker) and under plain CPython for tests.
 #   analyze(code) -> JSON  flowchart graph (built from the AST) + "possible mistake" lint, or a syntax error
 #   run(code, limit) -> JSON  runs the program with sys.settrace, streaming steps through _js_emit
-import sys, json, io, ast, builtins, difflib
+import sys, json, io, ast, builtins, difflib, dis
 
 # ---------------------------------------------------------------- helpers
 _SRC = ['']  # source of the program being analysed, so labels keep the student's own quote style
@@ -33,6 +33,11 @@ LIST_M = {'append','extend','insert','remove','pop','sort','reverse','clear','co
 DICT_M = {'get','keys','values','items','update','setdefault','popitem'}
 SET_M = {'add','discard','union','intersection','difference'}
 INPLACE_NONE = {'sort','append','reverse','extend','insert','remove','clear'}
+# (fewest, most) positional arguments of the built-in method, then the keywords it accepts. A call that does not fit
+# cannot be that method: plt.title("x") is not str.title() and np.append(a, b) is not list.append().
+STR_SIG = {'upper': (0, 0), 'lower': (0, 0), 'strip': (0, 1), 'lstrip': (0, 1), 'rstrip': (0, 1), 'replace': (2, 3, 'count'), 'title': (0, 0),
+           'capitalize': (0, 0), 'swapcase': (0, 0), 'center': (1, 2), 'ljust': (1, 2), 'rjust': (1, 2), 'zfill': (1, 1)}
+LIST_SIG = {'sort': (0, 0, 'key', 'reverse'), 'append': (1, 1), 'reverse': (0, 0), 'extend': (1, 1), 'insert': (2, 3, 'allow_duplicates'), 'remove': (1, 1), 'clear': (0, 0)}
 OPS = {ast.Add:'Add {v} to {t}', ast.Sub:'Subtract {v} from {t}', ast.Mult:'Multiply {t} by {v}', ast.Div:'Divide {t} by {v}',
        ast.FloorDiv:'Divide {t} by {v}, rounded down', ast.Mod:'Set {t} to the remainder after dividing by {v}', ast.Pow:'Raise {t} to the power {v}'}
 BARE = dict(feats=[], uses=[], ucalls=[], methods=[], targets=[])
@@ -60,6 +65,7 @@ def _feats(st):
             elif isinstance(n, ast.JoinedStr): f.add('fstring'); f.add('str')
             elif isinstance(n, ast.Constant) and isinstance(n.value, str): f.add('str')
             elif isinstance(n, ast.Subscript): f.add('index')
+            elif isinstance(n, (ast.Yield, ast.YieldFrom)): f.add('yield')
             elif isinstance(n, ast.Call):
                 f.add('call')
                 if isinstance(n.func, ast.Name): calls.append(n.func.id)
@@ -83,6 +89,8 @@ class Builder:
         self.nodes, self.edges, self.notes = [], [], []
         self.userfuncs = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
         self.userclasses = {n.name for n in ast.walk(tree) if isinstance(n, ast.ClassDef)}
+        self.generators = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)
+                           and any(isinstance(x, (ast.Yield, ast.YieldFrom)) for x in _walk_no_funcs(n.body))}
         self.ctx, self.loops, self.loopstack = [], [], []
         self.scope, self.prefix, self.fn_end, self.in_class = 'main', '', None, False
         self.fentry, self.fend, self.classes, self.scopes = {}, {}, {}, []
@@ -113,6 +121,10 @@ class Builder:
     def simple(self, st, preds):
         fs, uses, calls, methods = _feats(st)
         ucalls = [c for c in dict.fromkeys(calls) if c in self.userfuncs or c in self.userclasses]
+        v0 = getattr(st, 'value', None)
+        if isinstance(st, (ast.Assign, ast.AnnAssign, ast.Expr)) and isinstance(v0, ast.Call) and ucalls and all(c in self.generators for c in ucalls) \
+           and (isinstance(v0.func, ast.Name) or isinstance(v0.func, ast.Attribute)) and (getattr(v0.func, 'id', None) or v0.func.attr) in self.generators:
+            fs.add('gencall')   # `it = g()` creates a generator; `sum(g())`, `list(g())` and `yield from g()` run it on the spot
         extra = dict(feats=sorted(fs), uses=uses, ucalls=ucalls, methods=methods, targets=[])
         kind, label = 'stmt', _u(st)
         if isinstance(st, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
@@ -139,7 +151,11 @@ class Builder:
             elif ucalls: kind = 'call'
         elif isinstance(st, ast.Expr):
             v = st.value
-            if isinstance(v, ast.Call) and isinstance(v.func, ast.Name) and v.func.id == 'print' and not _has_call(st, 'input'):
+            if isinstance(v, (ast.Yield, ast.YieldFrom)):
+                if isinstance(v, ast.YieldFrom): label = 'Yield each value from ' + _u(v.value)
+                else: label = 'Yield ' + (_u(v.value) if v.value is not None else 'None')
+                if ucalls: kind = 'call'
+            elif isinstance(v, ast.Call) and isinstance(v.func, ast.Name) and v.func.id == 'print' and not _has_call(st, 'input'):
                 kind = 'output'; label = 'Print ' + (', '.join(_u(a) for a in v.args) or 'an empty line')
                 extra['args'] = [_u(a) for a in v.args]
                 if ucalls: extra['ucalls'] = ucalls
@@ -335,8 +351,28 @@ def _walk_no_funcs(nodes):
         for c in ast.iter_child_nodes(n):
             if not isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)): stack.append(c)
 
+def _fits(call, sig):
+    if any(k.arg is not None and k.arg not in sig[2:] for k in call.keywords): return False
+    if any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords): return True  # count unknown
+    return sig[0] <= len(call.args) <= sig[1]
+
+def _module_names(tree):
+    """Names that only ever refer to an imported module ("np", "matplotlib.pyplot"), so their functions are not str/list methods."""
+    mods = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    rebound = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} | {n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)}
+    return {m for m in mods if m.split('.')[0] not in rebound}
+
+def _dotted(node):
+    parts = []
+    while isinstance(node, ast.Attribute): parts.append(node.attr); node = node.value
+    return '.'.join([node.id] + parts[::-1]) if isinstance(node, ast.Name) else None
+
 def lint(tree):
     out = []
+    modules = _module_names(tree)
+    def builtin_method(call, table):
+        a = call.func.attr
+        return a in table and _fits(call, table[a]) and _dotted(call.func.value) not in modules
     # (_SRC is already set by analyze_tree for this program)
     def add(node, code, **data): out.append(dict(line=node.lineno, end=getattr(node, 'end_lineno', node.lineno), code=code, data=data))
     funcs = {n.name: n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
@@ -358,10 +394,10 @@ def lint(tree):
                 add(n, 'while-true')
         if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Attribute):
             a = n.value.func.attr
-            if a in STR_M and a not in funcs and a not in LIST_M and a not in ('split', 'join', 'format', 'count', 'find', 'startswith', 'endswith'):
+            if builtin_method(n.value, STR_SIG) and a not in funcs:
                 add(n, 'discarded-str', text=_u(n), attr=a)
         if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Attribute) and \
-           n.value.func.attr in INPLACE_NONE and n.value.func.attr not in funcs:
+           builtin_method(n.value, LIST_SIG) and n.value.func.attr not in funcs:
             add(n, 'none-assigned', attr=n.value.func.attr, text=_u(n.value))
         if isinstance(n, ast.For) and isinstance(n.iter, ast.Name):
             for x in _walk_no_funcs(n.body):
@@ -445,15 +481,36 @@ def preimport(code):
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         for m in json.loads(imports_of(code)):
-            try: importlib.import_module(m)
+            try:
+                importlib.import_module(m)
+                if m == 'matplotlib': importlib.import_module('matplotlib.pyplot')   # so `from matplotlib.pyplot import show` is bound to the patched show
             except BaseException: pass   # the real error is reported, with a line number, when the program runs
     return True
+
+CO_GENERATOR = 0x20
+
+def _suspended_at_yield(frame):
+    """True when a generator frame is pausing at, or resuming from, a yield rather than starting or finishing.
+    CPython 3.12 (Pyodide) leaves f_lasti on YIELD_VALUE; 3.13 leaves it on the RESUME after it (argument 0 = function start)."""
+    c, i = frame.f_code.co_code, frame.f_lasti
+    op = dis.opname[c[i]]
+    return op == 'YIELD_VALUE' or (op == 'RESUME' and c[i + 1] & 3 != 0)
+
+def _returning(frame):
+    """True when a frame is leaving through a return statement. A frame that an exception is leaving (for example
+    through a `finally` block, whose line events look like normal execution) is not."""
+    return dis.opname[frame.f_code.co_code[frame.f_lasti]].startswith('RETURN')
+
+def _success_exit(e):
+    """sys.exit(), sys.exit(0) and sys.exit(None) end a program successfully; any other argument is a failure."""
+    c = getattr(e, 'code', 1)
+    return c is None or (isinstance(c, int) and int(c) == 0)
 
 def run(code, limit=3000, depth_limit=200):
     emit = globals().get('_js_emit')
     steps, sent = [], [0]
     out, outlen, names, keep, busy = [], [0], {}, [], [False]
-    ins, fids, unwinding, seen_exc = [], {}, set(), {}
+    ins, fids, unwinding, seen_exc, closing = [], {}, set(), {}, set()
     counter, stopped = [0], [False]
     run_key, evcount = [None, 0], [0]
     try:
@@ -574,7 +631,10 @@ def run(code, limit=3000, depth_limit=200):
                 if k == 'class': fr['cls'] = True
                 stack.append(fr)
             s = {'event': event, 'line': frame.f_lineno, 'node': node, 'stack': stack, 'heap': heap, 'out': outlen[0]}
-            if event == 'return': s['ret'] = enc(arg, heap)
+            if event in ('return', 'yield'): s['ret'] = enc(arg, heap)
+            if frame.f_code.co_flags & CO_GENERATOR and event in ('call', 'resume', 'yield', 'return') and kind_of(frame) == 'func':
+                s['gen'] = True
+                if event == 'return' and id(frame) in closing: s['closed'] = True
             if event == 'exception': s['exc'] = arg[0].__name__ + ': ' + safe_text(arg[1]); s['excType'] = arg[0].__name__
             return s
         finally:
@@ -586,15 +646,19 @@ def run(code, limit=3000, depth_limit=200):
             stopped[0] = True; raise Stop()
         if 'matplotlib.pyplot' in sys.modules: patch_plt()
         steps.append(snap(ev, frame, arg, node))
-        if len(steps) - sent[0] >= 40: flush()
+        if len(steps) - sent[0] >= 40 and ev != 'resume': flush()
 
     def tracer(frame, event, arg):
         if busy[0] or frame.f_code.co_filename != '<user>': return None
         if stopped[0]: raise Stop()
         fid = id(frame)
+        gen = frame.f_code.co_flags & CO_GENERATOR
         if event == 'call':
-            counter[0] += 1; fids[fid] = counter[0]
             k = kind_of(frame)
+            if gen and fid in fids and _suspended_at_yield(frame):   # the same frame continuing, not a new call
+                if k == 'func': push('resume', frame, None, lmap.get(frame.f_lineno))
+                return tracer
+            counter[0] += 1; fids[fid] = counter[0]; closing.discard(fid)
             if k == 'module': push('start', frame, None, g['startId'])
             elif k == 'func': push('call', frame, None, fentry[frame.f_code.co_firstlineno])
             return tracer
@@ -609,17 +673,28 @@ def run(code, limit=3000, depth_limit=200):
                 return tracer
             push('line', frame, arg, lmap.get(frame.f_lineno))
         elif event == 'exception':
+            if gen and arg[0] is GeneratorExit: closing.add(fid)
+            if gen and steps and steps[-1]['event'] == 'resume' and len(steps) > sent[0] and steps[-1]['stack'][-1]['fid'] == fids.get(fid) \
+                    and (arg[0] is GeneratorExit or _suspended_at_yield(frame)):   # injected at the yield, not raised by code after it
+                steps[-1]['via'] = 'close' if arg[0] is GeneratorExit else 'throw'      # not "another value was asked for"
             if arg[0] in (StopIteration, GeneratorExit, StopAsyncIteration): return tracer
             unwinding.add(fid)
             if id(arg[1]) not in seen_exc:
                 seen_exc[id(arg[1])] = arg[1]  # keep alive so ids are never reused
-                push('exception', frame, arg, lmap.get(frame.f_lineno))
+                ok_exit = issubclass(arg[0], SystemExit) and _success_exit(arg[1])
+                push('exit' if ok_exit else 'exception', frame, arg, lmap.get(frame.f_lineno))
         elif event == 'return':
             k = kind_of(frame)
             if fid in unwinding: unwinding.discard(fid)
+            elif gen and fid not in closing and not _suspended_at_yield(frame) and not _returning(frame):
+                pass                                                 # an exception is still leaving the generator (e.g. through `finally`)
+            elif gen and fid not in closing and _suspended_at_yield(frame):
+                if k == 'func': push('yield', frame, arg, lmap.get(frame.f_lineno))
+                return tracer                                        # paused, not finished: keep its identity
             elif k == 'module': push('return', frame, arg, g['endId'])
-            elif k == 'func': push('return', frame, arg, fend[frame.f_code.co_firstlineno])
-            fids.pop(fid, None)
+            elif k == 'func':
+                push('return', frame, arg, fend[frame.f_code.co_firstlineno])
+            fids.pop(fid, None); closing.discard(fid)
         return tracer
 
     def fake_input(prompt=''):
@@ -632,30 +707,44 @@ def run(code, limit=3000, depth_limit=200):
         return v
 
     figs = []
+    def drawn(fg):
+        return any((fg.images, fg.texts, fg.lines, fg.patches, fg.artists)) or any(a.has_data() or a.texts or a.tables for a in fg.axes)
     def grab(label):
+        """Picture the open figures. A figure's `step` is the first one at which its drawing is complete: the step after
+        plt.show(), or the last step for figures the program never showed."""
         plt = sys.modules.get('matplotlib.pyplot')
         if plt is None or len(figs) >= 12: return
         import base64
         for num_ in list(plt.get_fignums()):
             fg = plt.figure(num_)
             try:
+                if label == 'end' and not drawn(fg): continue
                 b = io.BytesIO(); fg.savefig(b, format='png', dpi=80, bbox_inches='tight')
                 ttl = next((a.get_title() for a in fg.axes if a.get_title()), '')
-                f = dict(step=len(steps) - 1, png=base64.b64encode(b.getvalue()).decode(), title=ttl, via=label)
+                f = dict(step=len(steps) if label == 'show' else max(0, len(steps) - 1), png=base64.b64encode(b.getvalue()).decode(), title=ttl, via=label)
                 figs.append(f)
                 if emit_fig: emit_fig(json.dumps(f))
             except Exception: pass
-            plt.close(fg)
+            finally: plt.close(fg)
     emit_fig = globals().get('_js_emit_fig')
-    def patch_plt():
+    def close_figures():
         plt = sys.modules.get('matplotlib.pyplot')
-        if plt is not None and not getattr(plt, '_pylens', False):
-            plt.show = lambda *a, **k: grab('show'); plt._pylens = True
+        if plt is not None:
+            try: plt.close('all')
+            except Exception: pass
+    def patch_plt():
+        # pyplot outlives a run (the worker keeps modules), so show() must look up the CURRENT run's grab
+        plt = sys.modules.get('matplotlib.pyplot')
+        if plt is None: return
+        plt._pylens_grab = grab
+        if not getattr(plt, '_pylens', False):
+            plt.show = lambda *a, **k: plt._pylens_grab('show'); plt._pylens = True
+    close_figures(); patch_plt()
     import os, warnings; os.environ['MPLBACKEND'] = 'agg'
     warnings.simplefilter('ignore', DeprecationWarning); warnings.simplefilter('ignore', FutureWarning)
     gl = {'__name__': '__main__', '__builtins__': dict(vars(builtins), input=fake_input)}
     so, se = sys.stdout, sys.stderr
-    sys.stdout = sys.stderr = W(); err = None
+    sys.stdout = sys.stderr = W(); err, exited = None, False
     old_rec = sys.getrecursionlimit()
     sys.setrecursionlimit(depth_limit + 60)
     sys.settrace(tracer)
@@ -664,28 +753,32 @@ def run(code, limit=3000, depth_limit=200):
     except Stop:
         err = dict(kind='limit', type='StepLimit', msg='Stopped after %d steps (possible infinite loop).' % limit, line=None)
     except BaseException as e:
-        tb, chain, last = e.__traceback__, [], None
-        while tb:
-            if tb.tb_frame.f_code.co_filename == '<user>':
-                chain.append(dict(func=tb.tb_frame.f_code.co_name, line=tb.tb_lineno)); last = tb
-            tb = tb.tb_next
-        err = dict(kind='runtime', type=type(e).__name__, msg=safe_text(e), line=chain[-1]['line'] if chain else None, chain=chain)
-        try:
-            if last is not None:
-                fr = last.tb_frame; scope = dict(vars(builtins)); scope.update(fr.f_globals); scope.update(fr.f_locals)
-                if isinstance(e, NameError) and getattr(e, 'name', None):
-                    err['name'] = e.name; err['near'] = difflib.get_close_matches(e.name, [k for k in scope if not k.startswith('__')], 3, 0.6)
-                elif isinstance(e, AttributeError) and getattr(e, 'name', None):
-                    o = getattr(e, 'obj', None); err['attr'] = e.name; err['otype'] = type(o).__name__
-                    err['near'] = difflib.get_close_matches(e.name, [a for a in dir(o) if not a.startswith('_')], 3, 0.6)
-                elif isinstance(e, KeyError) and e.args: err['key'] = safe_text(repr(e.args[0]))
-                elif isinstance(e, ImportError):
-                    err['module'] = getattr(e, 'name', None) or ''
-                    err['near'] = difflib.get_close_matches(err['module'], sorted(getattr(sys, 'stdlib_module_names', [])), 3, 0.7)
-        except Exception: pass
+        if isinstance(e, SystemExit) and _success_exit(e): exited = True
+        else:
+            tb, chain, last = e.__traceback__, [], None
+            while tb:
+                if tb.tb_frame.f_code.co_filename == '<user>':
+                    chain.append(dict(func=tb.tb_frame.f_code.co_name, line=tb.tb_lineno)); last = tb
+                tb = tb.tb_next
+            err = dict(kind='runtime', type=type(e).__name__, msg=safe_text(e), line=chain[-1]['line'] if chain else None, chain=chain)
+            try:
+                if last is not None:
+                    fr = last.tb_frame; scope = dict(vars(builtins)); scope.update(fr.f_globals); scope.update(fr.f_locals)
+                    if isinstance(e, NameError) and getattr(e, 'name', None):
+                        err['name'] = e.name; err['near'] = difflib.get_close_matches(e.name, [k for k in scope if not k.startswith('__')], 3, 0.6)
+                    elif isinstance(e, AttributeError) and getattr(e, 'name', None):
+                        o = getattr(e, 'obj', None); err['attr'] = e.name; err['otype'] = type(o).__name__
+                        err['near'] = difflib.get_close_matches(e.name, [a for a in dir(o) if not a.startswith('_')], 3, 0.6)
+                    elif isinstance(e, KeyError) and e.args: err['key'] = safe_text(repr(e.args[0]))
+                    elif isinstance(e, ImportError):
+                        err['module'] = getattr(e, 'name', None) or ''
+                        err['near'] = difflib.get_close_matches(err['module'], sorted(getattr(sys, 'stdlib_module_names', [])), 3, 0.7)
+            except Exception: pass
     finally:
         sys.settrace(None); sys.setrecursionlimit(old_rec); sys.stdout, sys.stderr = so, se
-    try: grab('end')
+    try:
+        if err is None: grab('end')        # a program that failed never reached the end of its drawing
     except Exception: pass
+    close_figures()
     flush()
-    return json.dumps(dict(out=''.join(out), error=err, ins=ins, total=len(steps), figs=len(figs)))
+    return json.dumps(dict(out=''.join(out), error=err, ins=ins, total=len(steps), figs=len(figs), exited=exited))

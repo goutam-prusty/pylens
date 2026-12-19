@@ -100,6 +100,18 @@ await test('loops: iteration counter, header revisits, loop-back edges', async (
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
+await test('flowchart edges stay on screen while stepping and after a run (issue #11)', async () => {
+  const p = await newPage(); await openExample(p, 'py-for'); await runIt(p); await p.click('[aria-label="First step"]')
+  ok(await has(p, '.fc-edge.e-back'), 'edges drawn before stepping')
+  const total = await p.locator('.fc-edge').count()
+  // record the smallest number of edges ever in the DOM: losing them even for one frame is what allowed them to stay lost
+  await p.evaluate(() => { const n = () => document.querySelectorAll('.fc-edge').length; window.__minEdges = n(); new MutationObserver(() => { window.__minEdges = Math.min(window.__minEdges, n()) }).observe(document.querySelector('.react-flow'), { childList: true, subtree: true }) })
+  for (let i = 0; i < 6; i++) { await p.click('[data-testid=next]'); await textHas(p, '[data-testid=stepcount]', new RegExp(`step ${i + 2}/`)) }
+  await p.click('[aria-label="Last step"]'); await p.click('[aria-label="First step"]')
+  const min = await p.evaluate(() => window.__minEdges); ok(total > 0 && min === total, `all ${total} edges stayed on screen (fewest seen: ${min})`)
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
 await test('nested loops, while/break, recursion (call stack grows and shrinks)', async () => {
   const p = await newPage(); await openExample(p, 'py-nested-loops'); await runIt(p); ok(/9\b/.test(await p.textContent('[data-testid=console]')), 'nested loops print 9')
   await openOther(p, 'py-while'); await runIt(p); ok(/Done with n = 1/.test(await p.textContent('[data-testid=console]')), 'while/break output')
@@ -310,6 +322,128 @@ for (const [name, schedule] of [['the cursor moves', 'move'], ['it gains focus',
     ok(!p.errs.length, `no page errors: ${p.errs.length} × ${[...new Set(p.errs)].join(' | ')}`)
   })
 }
+
+// ---- functional reliability: each of these reproduces a defect from the baseline audit
+const runCode = async (p, code) => { await setCode(p, code); await p.waitForTimeout(100); await p.click('[data-testid=run]'); await finished(p) }
+const consoleTab = p => p.click('.tabs >> text=Output Console')
+const stepCounts = async p => (await p.textContent('[data-testid=stepcount]')).match(/step (\d+)\/(\d+)/).slice(1).map(Number)
+
+await test('sys.exit(0) ends normally; a non-zero exit is still an error', async () => {
+  const p = await newPage(); await newProgram(p)
+  await runCode(p, 'import sys\nprint("bye")\nsys.exit(0)\nprint("never")\n')
+  ok(!(await p.textContent('.wb')).includes('Confirmed Python error'), 'no error reported')
+  await p.click('.tabs >> text=Error Inspector'); ok(!/SystemExit/.test(await p.textContent('[data-testid=errorinspector]')), 'Error Inspector has no SystemExit')
+  await p.click('[aria-label="Last step"]'); ok(await textHas(p, '[data-testid=explanation]', /normal, successful exit/), 'explained as a normal exit'); ok(!(await has(p, '.fc-node.s-err', 500)), 'no node marked as failed')
+  await runCode(p, 'import sys\nsys.exit(2)\n'); await p.click('.tabs >> text=Error Inspector'); const e = await p.textContent('[data-testid=errorinspector]'); ok(/SystemExit/.test(e) && /reported that something went wrong/.test(e), 'exit status 2 is reported: ' + e.slice(0, 120))
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
+await test('generator: pause, resume and finish are explained and drawn as what they are', async () => {
+  const p = await newPage(); await newProgram(p)
+  await runCode(p, 'def count(n):\n    i = 0\n    while i < n:\n        yield i\n        i += 1\n\nfor v in count(2):\n    print(v)\n')
+  const [, total] = await stepCounts(p); await p.click('[aria-label="First step"]'); const said = []
+  for (let i = 1; i < total; i++) { await p.click('[data-testid=next]'); await textHas(p, '[data-testid=stepcount]', new RegExp(`step ${i + 1}/`)); said.push(await p.textContent('[data-testid=explanation]')) }
+  ok(said.some(t => /hands out 0 and pauses/.test(t)), 'yield: pauses'); ok(said.some(t => /carries on from where it paused/.test(t)), 'resume'); ok(said.some(t => /has finished: there are no more values/.test(t)), 'completion')
+  ok(!said.some(t => /finished and hands back/.test(t)), 'a yield is never described as the function finishing')
+  await p.click('[aria-label="Last step"]'); ok(await has(p, '.fc-edge.virt:has-text("yield")') && await has(p, '.fc-edge.virt:has-text("resume")'), 'flowchart shows yield and resume links')
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
+await test('charts appear only once their drawing has completed', async () => {
+  const p = await newPage(); await newProgram(p); const figs = 'figure.fig'
+  await runCode(p, 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.title("one")\nplt.show()\nplt.bar([1, 2], [3, 4])\nplt.title("two")\nplt.show()\nprint("done")\n')
+  ok(!(await p.textContent('.wb')).includes('Possible mistake'), 'plt.title is not flagged')
+  await consoleTab(p)
+  const at = async line => { await p.click('[aria-label="First step"]'); for (let i = 0; i < 20 && (await curLine(p)) !== line; i++) await p.click('[data-testid=next]'); await p.waitForTimeout(300); return p.locator(figs).count() }
+  for (const run of ['first run', 'second run']) {
+    await p.click('[aria-label="First step"]'); ok(await count(p, figs, 0), run + ': no chart at the start')
+    ok(await at('4') === 0, run + ': none while the first show() is still to run'); ok(await at('5') === 1, run + ': first chart once show() has run')
+    ok(await at('7') === 1, run + ': second chart not early'); ok(await at('8') === 2, run + ': both after the second show()')
+    if (run === 'first run') { await p.click('[data-testid=run]'); await finished(p) }
+  }
+  await runCode(p, 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\nprint("no show")\n'); await consoleTab(p)
+  await p.click('[aria-label="First step"]'); ok(await count(p, figs, 0), 'without show(): nothing early'); await p.click('[aria-label="Last step"]'); ok(await count(p, figs, 1), 'without show(): drawn at the end')
+  for (const [name, code] of [['fails before show()', 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\n1 / 0\nplt.show()\n'], ['draws nothing', 'import matplotlib.pyplot as plt\nfig, ax = plt.subplots()\nprint(1)\n']]) {
+    await runCode(p, code); await consoleTab(p); await p.click('[aria-label="Last step"]'); await p.waitForTimeout(500); ok(await p.locator(figs).count() === 0, name + ': no chart')
+  }
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
+await test('charts: `from matplotlib.pyplot import show` is honoured on the very first run in a fresh worker', async () => {
+  const p = await newPage(); await newProgram(p); const figs = 'figure.fig'
+  await runCode(p, 'from matplotlib.pyplot import plot, show\nplot([1, 2])\nprint("before")\nshow()\nprint("after")\n'); await consoleTab(p)
+  await p.click('[aria-label="First step"]')
+  for (let i = 0; i < 20 && (await curLine(p)) !== '3'; i++) await p.click('[data-testid=next]')
+  await p.waitForTimeout(300); ok(await p.locator(figs).count() === 0, 'no chart before show()')
+  for (let i = 0; i < 20 && (await curLine(p)) !== '5'; i++) await p.click('[data-testid=next]')
+  await p.waitForTimeout(300); ok(await p.locator(figs).count() === 1, 'chart as soon as show() has run, not only at the end')
+  ok(!(await p.textContent('.wb')).includes('non-GUI backend'), 'no backend warning')
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
+await test('A/B lab rejects impossible counts and gives no conclusion for them', async () => {
+  const p = await newPage(); await p.click('[data-testid=view-labs]'); await p.click('[data-testid=open-lab-htest]'); await p.click('text=A/B test: conversion rates')
+  const lab = '[data-testid=lab-htest] .lab-body', set = async (xa, na, xb, nb) => { for (const [k, v] of [['xa', xa], ['na', na], ['xb', xb], ['nb', nb]]) await p.fill(`[data-testid=ab-${k}]`, v) }
+  ok(await textHas(p, '[data-testid=ab-verdict]', /fail to reject|reject the null/), 'default data gives a verdict')
+  for (const [args, why] of [[['3000', '2000', '0', '0'], /more conversions \(3000\) than visitors \(2000\)[\s\S]*Group B has no visitors/], [['1', '10', '-1', '10'], /cannot be negative/], [['1.5', '10', '1', '10'], /whole number/], [['', '10', '1', '10'], /enter a number/]]) {
+    await set(...args); ok(await textHas(p, '[data-testid=ab-problems]', why), args.join() + ': explained'); const t = await p.textContent(lab); ok(!/reject|p-value|rate A/.test(t), args.join() + ': no statistics or conclusion')
+  }
+  await set('0', '100', '0', '100'); ok(await textHas(p, '[data-testid=ab-verdict]', /Nobody converted/) && !/reject|p-value/.test(await p.textContent(lab)), 'no conversions: rates, no verdict')
+  await set('10', '100', '40', '100'); ok(await textHas(p, '[data-testid=ab-verdict]', /is below α/), 'valid data recovers')
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
+await test('keyboard: Space and Enter press the focused control; shortcuts work elsewhere', async () => {
+  const p = await newPage(); await openExample(p, 'py-for'); await runIt(p); await p.click('[aria-label="First step"]')
+  const playing = () => p.locator('[aria-label=Pause]').count()
+  for (const key of ['Space', 'Enter']) {
+    const before = await stepNo(p); await p.focus('[data-testid=next]'); await p.keyboard.press(key); await p.waitForTimeout(200)
+    ok(await stepNo(p) === before + 1 && await playing() === 0, `${key} on "Next" advances one step and does not start playback`)
+    await p.focus('[data-testid=prev]'); await p.keyboard.press(key); await p.waitForTimeout(200); ok(await stepNo(p) === before && await playing() === 0, `${key} on "Back" goes back`)
+  }
+  await p.focus('.tabs >> text=Variables'); await p.keyboard.press('Space'); ok(await has(p, '[data-testid=variables]') && await playing() === 0, 'Space on a tab selects it')
+  await p.focus('[data-testid=play]'); await p.keyboard.press('Space'); ok(await has(p, '[aria-label=Pause]'), 'Space on Play starts playback'); await p.keyboard.press('Space'); ok(await has(p, '[aria-label=Play]'), 'and stops it (once, not twice)')
+  await p.click('[aria-label="First step"]'); await p.evaluate(() => document.activeElement.blur())
+  await p.keyboard.press('Space'); ok(await has(p, '[aria-label=Pause]'), 'Space on the page starts playback'); await p.keyboard.press('Space')
+  await p.click('[aria-label="First step"]'); await p.keyboard.press('ArrowRight'); ok(await textHas(p, '[data-testid=stepcount]', /step 2\//), '→ steps even with a button focused')
+  await p.keyboard.press('Alt+ArrowRight'); await p.waitForTimeout(200); ok(await stepNo(p) === 2, 'Alt+→ is left to the browser')
+  await p.focus('[role=separator]'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(200); ok(await stepNo(p) === 2, 'arrows on the panel divider resize without stepping')
+  // real key presses in the editor (setValue would hide a key being swallowed), with the flowchart on screen
+  await setCode(p, 'abc'); await p.waitForTimeout(800); ok(await has(p, '.fc-node'), 'flowchart is showing')
+  await p.click('.monaco-editor .view-line', { position: { x: 100, y: 8 } }); await p.keyboard.press('End')
+  for (const k of ['Space', 'x', 'Space', 'y', 'Backspace', 'Enter', 'z']) await p.keyboard.press(k)
+  ok(await p.waitForFunction(() => window.monaco.editor.getModels()[0].getValue() === 'abc x \nz', null, { timeout: 5000 }).then(() => true, () => false), 'Space, Backspace and Enter type in the editor: ' + JSON.stringify(await p.evaluate(() => window.monaco.editor.getModels()[0].getValue()))); ok(await playing() === 0, 'and do not start playback')
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
+await test('a removed data file cannot be read again; replacement and other files are unaffected', async () => {
+  const p = await newPage(); await newProgram(p); const data = 'input[accept=".csv,.json,.txt"]'
+  const upload = (name, text) => p.setInputFiles(data, { name, mimeType: 'text/csv', buffer: Buffer.from(text) })
+  const remove = async name => { await p.click('text=🗂 Data files'); await p.click(`[role=dialog] li:has-text("${name}") >> text=remove`); await p.click('[role=dialog] [aria-label=Close]') }
+  const read = 'import os\nfor n in ["one.csv", "two.csv"]:\n    print(n, open(n).read().split() if os.path.exists(n) else "MISSING")\n'
+  const output = async () => { await runCode(p, read); await consoleTab(p); await p.click('[aria-label="Last step"]'); return p.textContent('[data-testid=console]') }
+  await upload('one.csv', 'first'); await upload('two.csv', 'second'); let out = await output(); ok(/one\.csv \['first'\]/.test(out) && /two\.csv \['second'\]/.test(out), 'both readable: ' + out)
+  await remove('one.csv'); out = await output(); ok(/one\.csv MISSING/.test(out) && /two\.csv \['second'\]/.test(out), 'removed file is gone, the other stays: ' + out)
+  await upload('two.csv', 'replaced'); out = await output(); ok(/two\.csv \['replaced'\]/.test(out), 'replacement is read: ' + out)
+  await remove('two.csv'); out = await output(); ok(/two\.csv MISSING/.test(out), 'removing the last file empties Python too: ' + out)
+  await upload('one.csv', 'again'); out = await output(); ok(/one\.csv \['again'\]/.test(out), 'the same name can be added again: ' + out)
+  // a sample dataset shadowed by an upload comes back as the sample once the upload is removed
+  await upload('orders.csv', 'mine'); await runCode(p, 'print(open("orders.csv").readline())\n'); await remove('orders.csv'); await runCode(p, 'print(open("orders.csv").readline())\n'); await consoleTab(p); await p.click('[aria-label="Last step"]'); out = await p.textContent('[data-testid=console]'); ok(/,/.test(out) && !/mine/.test(out), 'sample restored: ' + out.slice(0, 80))
+  // removal while a program is paused at input() stops it, so it cannot read the file afterwards
+  await setCode(p, 'input("wait")\nprint(open("one.csv").read())\n'); await p.click('[data-testid=run]'); await p.waitForSelector('[data-testid=input-box]')
+  await remove('one.csv'); ok(await count(p, '[data-testid=input-box]', 0), 'paused run stopped'); await runCode(p, read); await consoleTab(p); await p.click('[aria-label="Last step"]'); ok(/one\.csv MISSING/.test(await p.textContent('[data-testid=console]')), 'still gone')
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
+await test('editor hover describes a possible mistake in words, with no internal code', async () => {
+  const p = await newPage(); await newProgram(p); await setCode(p, 'name = "ann"\nname.upper()\n')
+  await p.waitForFunction(() => window.monaco.editor.getModelMarkers({ owner: 'pylens' }).length === 1, null, { timeout: 60000 })
+  const msg = await p.evaluate(() => window.monaco.editor.getModelMarkers({ owner: 'pylens' })[0].message)
+  await p.hover('.monaco-editor .view-line >> nth=1', { position: { x: 20, y: 8 } }); ok(await has(p, '.monaco-hover:has-text("result is thrown away")'), 'hover shows the explanation')
+  ok(!/discarded-str/.test(msg + await p.textContent('.monaco-editor')), 'no internal code: ' + msg)
+  await p.click('.tabs >> text=Error Inspector'); ok(await textHas(p, '[data-testid=errorinspector]', /The result is thrown away/), 'same wording in the Error Inspector')
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
 
 // Several critical Next.js advisories are in the image optimizer. PyLens does not use it, so the server must not expose it.
 await test('the unused image optimizer endpoint is not served', async () => {

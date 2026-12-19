@@ -3,11 +3,13 @@ export type Enc = ['p', string, string] | ['r', number]
 export interface HeapObj { k: string; cls?: string; name?: string; items?: any[]; attrs?: [string, Enc][]; more?: number; mut?: boolean
   shape?: number[]; dtype?: string; data?: string[][] | null; cols?: string[]; dtypes?: string[]; index?: string[]; rows?: string[][]; na?: number[]; moreCols?: number; len?: number; vals?: string[] }
 export interface Frame { name: string; mod: boolean; line: number; vars: Record<string, Enc>; fid: number; cls?: boolean }
-export type EventName = 'start' | 'line' | 'call' | 'return' | 'exception'
+/* yield / resume: a generator pausing and continuing (not returning and being called again). exit: a successful sys.exit(). */
+export type EventName = 'start' | 'line' | 'call' | 'return' | 'exception' | 'yield' | 'resume' | 'exit'
 export interface Step {
   event: EventName; line: number; node: string | null
   stack: Frame[]; heap: Record<string, HeapObj | null>; out: number
   ret?: Enc; exc?: string; excType?: string
+  gen?: boolean; closed?: boolean; via?: 'close' | 'throw'   // a generator's frame; a generator that was close()d before finishing
 }
 
 export type NodeKind = 'start' | 'end' | 'stmt' | 'assign' | 'input' | 'output' | 'call' | 'if' | 'for' | 'while' | 'def' | 'class'
@@ -36,6 +38,6 @@ export interface PyError {
   name?: string; near?: string[]; attr?: string; otype?: string; key?: string; module?: string
 }
 export type Analysis = { ok: true; graph: Graph | null; lint: LintItem[]; note?: string } | { ok: false; error: PyError }
-export interface Done { out: string; error: PyError | null; ins: [number, number][]; total: number }
+export interface Done { out: string; error: PyError | null; ins: [number, number][]; total: number; exited?: boolean }
 export interface InputReq { prompt: string; line: number; out: string }
 export type Level = 'beginner' | 'student' | 'teacher'

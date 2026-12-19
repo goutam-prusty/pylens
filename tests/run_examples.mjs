@@ -24,9 +24,10 @@ for (const ex of selected) {
   try {
     await py.loadPackagesFromImports(ex.code); py.runPython('preimport(PROG)')
     const t = Date.now(), a = JSON.parse(py.runPython('analyze(PROG)')), r = JSON.parse(py.runPython('run(PROG, 3000)'))
-    const pass = a.ok && (ex.expectError ? r.error?.type === ex.expectError : !r.error)
-    rows.push({ id: ex.id, pass, ms: Date.now() - t, steps, figs, nodes: a.graph?.nodes.length ?? 0, error: r.error ? `${r.error.type}: ${r.error.msg}`.slice(0, 90) : '' })
-    console.log(pass ? 'OK  ' : 'FAIL', ex.id.padEnd(18), String(Date.now() - t).padStart(6) + ' ms', String(steps).padStart(5) + ' steps', figs ? figs + ' fig' : '', r.error ? '| ' + rows.at(-1).error : '')
+    const falseHint = a.lint?.find(l => l.code === 'discarded-str' || l.code === 'none-assigned')   // no shipped example makes either mistake
+    const pass = a.ok && !falseHint && (ex.expectError ? r.error?.type === ex.expectError : !r.error)
+    rows.push({ id: ex.id, pass, ms: Date.now() - t, steps, figs, nodes: a.graph?.nodes.length ?? 0, error: falseHint ? `false hint ${falseHint.code} on line ${falseHint.line}` : r.error ? `${r.error.type}: ${r.error.msg}`.slice(0, 90) : '' })
+    console.log(pass ? 'OK  ' : 'FAIL', ex.id.padEnd(18), String(Date.now() - t).padStart(6) + ' ms', String(steps).padStart(5) + ' steps', figs ? figs + ' fig' : '', rows.at(-1).error ? '| ' + rows.at(-1).error : '')
   } catch (e) { rows.push({ id: ex.id, pass: false, error: String(e.message).slice(0, 90) }); console.log('CRASH', ex.id, String(e.message).split('\n').slice(-6).join('\n')) }
 }
 const bad = rows.filter(r => !r.pass); console.log(`\n${rows.length - bad.length}/${rows.length} examples run correctly${bad.length ? ' — failing: ' + bad.map(b => b.id).join(', ') : ''}`)

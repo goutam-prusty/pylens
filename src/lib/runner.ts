@@ -48,7 +48,7 @@ export class Runner {
     return new Promise<T>((res, rej) => { const rid = ++this.rid; this.pend.set(rid, { res: res as (v: never) => void, rej }); this.worker().postMessage({ ...msg, rid }) })
   }
   analyze(code: string): Promise<Analysis> { if (this.busy) return Promise.reject(new Error('busy')); return this.call<Analysis>({ cmd: 'analyze', code }) }
-  /** Write datasets into the worker's in-browser file system (never uploaded anywhere). */
+  /** Make the worker's in-browser file system hold exactly these data files (never uploaded anywhere). */
   files(files: { name: string; text: string }[]): Promise<boolean> { return this.call<boolean>({ cmd: 'files', files }) }
   run(code: string, h: RunHandlers): Promise<Done> {
     if (this.busy) this.stop(new Error('cancelled'))
