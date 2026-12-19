@@ -481,7 +481,9 @@ def preimport(code):
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         for m in json.loads(imports_of(code)):
-            try: importlib.import_module(m)
+            try:
+                importlib.import_module(m)
+                if m == 'matplotlib': importlib.import_module('matplotlib.pyplot')   # so `from matplotlib.pyplot import show` is bound to the patched show
             except BaseException: pass   # the real error is reported, with a line number, when the program runs
     return True
 
@@ -493,6 +495,11 @@ def _suspended_at_yield(frame):
     c, i = frame.f_code.co_code, frame.f_lasti
     op = dis.opname[c[i]]
     return op == 'YIELD_VALUE' or (op == 'RESUME' and c[i + 1] & 3 != 0)
+
+def _returning(frame):
+    """True when a frame is leaving through a return statement. A frame that an exception is leaving (for example
+    through a `finally` block, whose line events look like normal execution) is not."""
+    return dis.opname[frame.f_code.co_code[frame.f_lasti]].startswith('RETURN')
 
 def _success_exit(e):
     """sys.exit(), sys.exit(0) and sys.exit(None) end a program successfully; any other argument is a failure."""
@@ -667,7 +674,8 @@ def run(code, limit=3000, depth_limit=200):
             push('line', frame, arg, lmap.get(frame.f_lineno))
         elif event == 'exception':
             if gen and arg[0] is GeneratorExit: closing.add(fid)
-            if gen and steps and steps[-1]['event'] == 'resume' and len(steps) > sent[0] and steps[-1]['stack'][-1]['fid'] == fids.get(fid):
+            if gen and steps and steps[-1]['event'] == 'resume' and len(steps) > sent[0] and steps[-1]['stack'][-1]['fid'] == fids.get(fid) \
+                    and (arg[0] is GeneratorExit or _suspended_at_yield(frame)):   # injected at the yield, not raised by code after it
                 steps[-1]['via'] = 'close' if arg[0] is GeneratorExit else 'throw'      # not "another value was asked for"
             if arg[0] in (StopIteration, GeneratorExit, StopAsyncIteration): return tracer
             unwinding.add(fid)
@@ -678,6 +686,8 @@ def run(code, limit=3000, depth_limit=200):
         elif event == 'return':
             k = kind_of(frame)
             if fid in unwinding: unwinding.discard(fid)
+            elif gen and fid not in closing and not _suspended_at_yield(frame) and not _returning(frame):
+                pass                                                 # an exception is still leaving the generator (e.g. through `finally`)
             elif gen and fid not in closing and _suspended_at_yield(frame):
                 if k == 'func': push('yield', frame, arg, lmap.get(frame.f_lineno))
                 return tracer                                        # paused, not finished: keep its identity

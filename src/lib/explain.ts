@@ -177,9 +177,11 @@ export function explainStep(o: { steps: Step[]; info: StepInfo[]; gi: GraphIndex
   if (prev && !happened.length && inf.trans === 'next') happened.push(pick(lv, 'The previous line ran and changed nothing you can see in the variables.', 'The previous statement had no visible effect on variables or output.'))
   // a step that has just happened (pause, resume, exit) is not described as if the line were still waiting to run
   const now = inf.trans === 'yield' ? `Next: control goes back to the code that asked for a value. ${q(inf.fn ?? '')}() stays paused on this line.`
-    : inf.trans === 'resume' && cur.via ? 'Next: the generator finishes.'
+    : inf.trans === 'resume' && cur.via === 'close' ? 'Next: the generator finishes (unless a finally block has more to do).'
+    : inf.trans === 'resume' && cur.via ? `Next: the exception is raised at the yield. If ${q(inf.fn ?? '')}() handles it, it carries on; if not, the exception passes on to the caller.`
     : inf.trans === 'resume' ? `Next: the rest of ${q(inf.fn ?? '')}() runs, starting just after the yield.`
     : inf.trans === 'exit' ? (inf.exitCaught ? 'Next: the except block that handles SystemExit runs.' : i === steps.length - 1 ? 'The program ends here.' : 'Next: cleanup (finally blocks) or a matching except block runs.')
+    : cur.event === 'exception' && n?.feats.includes('yield') ? 'Next: if an except block inside the generator handles this, it carries on; otherwise the exception passes on to the caller.'
     : cur.gen && inf.trans === 'return' ? 'Next: control goes back to the code that asked for a value.'
     : n ? (KIND_NOW[n.kind] ?? KIND_NOW.stmt)(n, valuesNote(n, cur, lv), lv) : 'The program is about to run the next line.'
   const why = !prev ? 'Every program starts here.' : inf.trans === 'branch' ? `It runs because the condition on line ${gi?.node.get(inf.decision ?? '')?.line} was ${inf.branch === 'true' ? 'True' : 'False'}.`

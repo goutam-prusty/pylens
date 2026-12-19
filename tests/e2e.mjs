@@ -369,6 +369,18 @@ await test('charts appear only once their drawing has completed', async () => {
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
+await test('charts: `from matplotlib.pyplot import show` is honoured on the very first run in a fresh worker', async () => {
+  const p = await newPage(); await newProgram(p); const figs = 'figure.fig'
+  await runCode(p, 'from matplotlib.pyplot import plot, show\nplot([1, 2])\nprint("before")\nshow()\nprint("after")\n'); await consoleTab(p)
+  await p.click('[aria-label="First step"]')
+  for (let i = 0; i < 20 && (await curLine(p)) !== '3'; i++) await p.click('[data-testid=next]')
+  await p.waitForTimeout(300); ok(await p.locator(figs).count() === 0, 'no chart before show()')
+  for (let i = 0; i < 20 && (await curLine(p)) !== '5'; i++) await p.click('[data-testid=next]')
+  await p.waitForTimeout(300); ok(await p.locator(figs).count() === 1, 'chart as soon as show() has run, not only at the end')
+  ok(!(await p.textContent('.wb')).includes('non-GUI backend'), 'no backend warning')
+  ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+})
+
 await test('A/B lab rejects impossible counts and gives no conclusion for them', async () => {
   const p = await newPage(); await p.click('[data-testid=view-labs]'); await p.click('[data-testid=open-lab-htest]'); await p.click('text=A/B test: conversion rates')
   const lab = '[data-testid=lab-htest] .lab-body', set = async (xa, na, xb, nb) => { for (const [k, v] of [['xa', xa], ['na', na], ['xb', xb], ['nb', nb]]) await p.fill(`[data-testid=ab-${k}]`, v) }

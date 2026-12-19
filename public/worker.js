@@ -9,7 +9,7 @@ function boot() {
     post({ type: "status", msg: "Loading Python runtime (first run only)…" });
     ready = (async () => {
       const p = await loadPyodide();
-      p.runPython(await (await fetch("/tracer.py?v=7")).text());
+      p.runPython(await (await fetch("/tracer.py?v=8")).text());
       return p;
     })().catch((e) => { ready = null; throw e; });
   }

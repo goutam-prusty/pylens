@@ -201,6 +201,34 @@ class ReviewRegressions(unittest.TestCase):
         _, steps, _ = run('def g():\n    yield 1\n    yield 2\nfor v in g():\n    break\n')
         self.assertEqual([s.get('via') for s in steps if s['event'] == 'resume'], ['close'])
 
+    def test_exception_leaving_a_generator_through_finally_is_not_a_return(self):
+        """Found in review: the line event inside `finally` hid that the exception was still propagating."""
+        progs = [
+            'from contextlib import contextmanager\n@contextmanager\ndef cm():\n    try:\n        yield 5\n    finally:\n        print("out")\ntry:\n    with cm():\n        raise ValueError("x")\nexcept ValueError:\n    pass\n',
+            'def g():\n    try:\n        yield 1\n    finally:\n        print("f")\nit = g()\nnext(it)\ntry:\n    it.throw(ValueError("x"))\nexcept ValueError:\n    pass\n',
+            'def g():\n    yield 1\n    raise StopIteration\ntry:\n    list(g())\nexcept RuntimeError:\n    pass\n',
+        ]
+        for i, code in enumerate(progs):
+            with self.subTest(program=i):
+                _, steps, _ = run(code)
+                self.assertEqual([s for s in steps if s.get('gen') and s['event'] == 'return'], [])
+
+    def test_normal_generators_still_report_their_return(self):
+        _, steps, _ = run('def g():\n    try:\n        yield 1\n    finally:\n        print("f")\nfor v in g():\n    pass\n')
+        self.assertEqual(len([s for s in steps if s.get('gen') and s['event'] == 'return']), 1)
+
+    def test_a_failure_on_the_yield_line_is_not_a_thrown_exception(self):
+        for body in ('x = (yield 1) / 0', 'x = (yield 1) + missing'):
+            with self.subTest(body=body):
+                _, steps, _ = run('def g():\n    ' + body + '\nit = g()\nnext(it)\ntry:\n    it.send(5)\nexcept Exception:\n    pass\n')
+                self.assertEqual([s.get('via') for s in steps if s['event'] == 'resume'], [None])
+
+    def test_from_import_of_pyplot_is_intercepted_on_the_first_run(self):
+        try: import matplotlib  # absent from the bare Pyodide runtime used for the 3.12 run; the Chromium chart test covers the real library there
+        except ImportError: self.skipTest('matplotlib is not installed')
+        m = load(); m.preimport('from matplotlib.pyplot import show\n')
+        self.assertIn('matplotlib.pyplot', sys.modules)
+
     def test_gencall_only_where_the_generator_is_merely_created(self):
         def g(code):
             return [n for n in analyze('def g(n):\n    yield n\n' + code)['graph']['nodes'] if 'gencall' in n.get('feats', [])]

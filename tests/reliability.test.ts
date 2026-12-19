@@ -103,6 +103,22 @@ test('generator closed or thrown into: explained as that, never as "another valu
   }
   const { steps, ex } = load('gen_close'); assert.match(ex(steps.findIndex(s => s.event === 'return' && s.gen)).happened.join(' '), /was closed before/)
 })
+test('an exception leaving a generator through finally is not described as exhaustion', () => {
+  const { steps, ex } = load('gen_finally_exc')
+  assert.ok(!steps.some(s => s.event === 'return' && s.gen))
+  const all = steps.map((_, i) => ex(i)); const text = all.map(e => e.happened.join(' ') + ' ' + e.now).join(' ')
+  assert.doesNotMatch(text, /exhausted|no more values|StopIteration/)
+})
+test('a failure on the yield line after next()/send() is an ordinary resume, not a throw', () => {
+  const { steps, ex } = load('gen_send_fails'), r = steps.findIndex(s => s.event === 'resume')
+  assert.equal(steps[r].via, undefined); assert.doesNotMatch(ex(r).happened.join(' '), /thrown into/)
+})
+test('after a throw resumes a generator, the text does not claim it finishes or that the yield is about to run', () => {
+  const { steps, ex } = load('gen_throw_recovers'), r = at(steps, 'resume')
+  assert.doesNotMatch(ex(r).now, /finishes/); assert.match(ex(r).now, /handles it, it carries on/)
+  const e = steps.findIndex(s => s.event === 'exception'); assert.ok(e > r)
+  assert.doesNotMatch(ex(e).now, /yield hands a value/)
+})
 test('generator creation note appears only where the generator is just created', () => {
   const { gi } = load('gen_calls'), notes = [...gi.node.values()].filter(n => n.feats.includes('gencall')).map(n => n.line)
   assert.deepEqual(notes, [3])
