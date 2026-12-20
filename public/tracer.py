@@ -481,11 +481,84 @@ def preimport(code):
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         for m in json.loads(imports_of(code)):
+            if os.path.exists(m + '.py') or os.path.exists(m): continue   # the student's own module: it must run inside the traced program
             try:
                 importlib.import_module(m)
                 if m == 'matplotlib': importlib.import_module('matplotlib.pyplot')   # so `from matplotlib.pyplot import show` is bound to the patched show
             except BaseException: pass   # the real error is reported, with a line number, when the program runs
     return True
+
+def purge_modules(names_json):
+    """Forget the student's own modules so the next run imports their current text (the interpreter outlives a run)."""
+    import importlib
+    for n in json.loads(names_json):
+        if n.endswith('.py'): sys.modules.pop(n[:-3], None)
+    importlib.invalidate_caches()
+    return True
+
+def _where(e):
+    """If the exception came from one of the student's other files, say which file, line and function."""
+    tb, hit = e.__traceback__, None
+    while tb:
+        fn = tb.tb_frame.f_code.co_filename
+        if fn != '<user>' and fn.endswith('.py') and fn.startswith('/home/pyodide/'): hit = tb
+        tb = tb.tb_next
+    if hit is None and isinstance(e, SyntaxError) and e.filename and e.filename.startswith('/home/pyodide/'):
+        return dict(file=e.filename.rsplit('/', 1)[-1], fileLine=e.lineno, fileFunc='<module>')
+    if hit is None: return {}
+    return dict(file=hit.tb_frame.f_code.co_filename.rsplit('/', 1)[-1], fileLine=hit.tb_lineno, fileFunc=hit.tb_frame.f_code.co_name)
+
+def check_solution(user, check, inputs_json='[]'):
+    """Run the learner's program, then the exercise's assertions in the same namespace. Plain execution, no tracing."""
+    inputs, out, ns = list(json.loads(inputs_json)), io.StringIO(), {'__name__': '__main__'}
+    def fake_input(prompt=''):
+        out.write(str(prompt)); v = str(inputs.pop(0)) if inputs else ''; out.write(v + '\n'); return v
+    ns['__builtins__'] = dict(vars(builtins), input=fake_input)
+    stage, so, se = 'run', sys.stdout, sys.stderr
+    sys.stdout = sys.stderr = out
+    old = sys.getrecursionlimit(); sys.setrecursionlimit(400)
+    try:
+        exec(compile(user, '<user>', 'exec'), ns)
+        stage = 'check'
+        exec(compile(check, '<check>', 'exec'), ns)
+        return json.dumps(dict(passed=True, out=out.getvalue()[:2000]))
+    except SyntaxError as e:
+        return json.dumps(dict(passed=False, stage='run', type=type(e).__name__, msg=safe_text(e.msg), line=e.lineno, out=out.getvalue()[:2000]))
+    except BaseException as e:
+        line, tb = None, e.__traceback__
+        while tb:
+            if tb.tb_frame.f_code.co_filename == '<user>': line = tb.tb_lineno
+            tb = tb.tb_next
+        kind = 'assert' if isinstance(e, AssertionError) and stage == 'check' else 'error'
+        return json.dumps(dict(passed=False, stage=stage, kind=kind, type=type(e).__name__, msg=safe_text(e) or ('a check failed' if kind == 'assert' else ''), line=line, out=out.getvalue()[:2000], **_where(e)))
+    finally:
+        sys.stdout, sys.stderr = so, se; sys.setrecursionlimit(old)
+
+def describe_figure(fg):
+    """A text alternative for a chart: what it is, titles, axes and how much is drawn. Never invents data values."""
+    def kinds(ax):
+        k = []
+        n = len([l for l in ax.lines if len(l.get_xdata()) > 1]); n and k.append('%d line%s' % (n, '' if n == 1 else 's'))
+        bars = [p for p in ax.patches if p.__class__.__name__ == 'Rectangle']; bars and k.append('%d bar%s' % (len(bars), '' if len(bars) == 1 else 's'))
+        sc = [c for c in ax.collections if c.__class__.__name__ in ('PathCollection', 'PolyCollection', 'QuadMesh')]; sc and k.append('%d scatter or filled collection%s' % (len(sc), '' if len(sc) == 1 else 's'))
+        ax.images and k.append('an image or heatmap')
+        pie = [p for p in ax.patches if p.__class__.__name__ == 'Wedge']; pie and k.append('a pie with %d slices' % len(pie))
+        return ' and '.join(k) or 'no plotted data'
+    axes = [a for a in fg.axes if a.get_visible()]
+    parts = ['Chart.' if len(axes) <= 1 else 'Figure with %d charts.' % len(axes)]
+    if fg._suptitle is not None and fg._suptitle.get_text(): parts.append('Overall title: %s.' % fg._suptitle.get_text())
+    for i, a in enumerate(axes):
+        d = ['Chart %d of %d:' % (i + 1, len(axes))] if len(axes) > 1 else []
+        d.append('titled "%s",' % a.get_title() if a.get_title() else 'untitled,')
+        d.append(kinds(a) + '.')
+        xl, yl = a.get_xlabel(), a.get_ylabel()
+        if xl: d.append('Horizontal axis: %s.' % xl)
+        if yl: d.append('Vertical axis: %s.' % yl)
+        try:
+            if a.get_legend() is not None: d.append('Legend: %s.' % ', '.join(t.get_text() for t in a.get_legend().get_texts()))
+        except Exception: pass
+        parts.append(' '.join(d))
+    return ' '.join(parts)
 
 CO_GENERATOR = 0x20
 
@@ -721,7 +794,9 @@ def run(code, limit=3000, depth_limit=200):
                 if label == 'end' and not drawn(fg): continue
                 b = io.BytesIO(); fg.savefig(b, format='png', dpi=80, bbox_inches='tight')
                 ttl = next((a.get_title() for a in fg.axes if a.get_title()), '')
-                f = dict(step=len(steps) if label == 'show' else max(0, len(steps) - 1), png=base64.b64encode(b.getvalue()).decode(), title=ttl, via=label)
+                try: alt = describe_figure(fg)
+                except Exception: alt = ''
+                f = dict(step=len(steps) if label == 'show' else max(0, len(steps) - 1), png=base64.b64encode(b.getvalue()).decode(), title=ttl, alt=alt, via=label)
                 figs.append(f)
                 if emit_fig: emit_fig(json.dumps(f))
             except Exception: pass
@@ -761,6 +836,7 @@ def run(code, limit=3000, depth_limit=200):
                     chain.append(dict(func=tb.tb_frame.f_code.co_name, line=tb.tb_lineno)); last = tb
                 tb = tb.tb_next
             err = dict(kind='runtime', type=type(e).__name__, msg=safe_text(e), line=chain[-1]['line'] if chain else None, chain=chain)
+            err.update(_where(e))
             try:
                 if last is not None:
                     fr = last.tb_frame; scope = dict(vars(builtins)); scope.update(fr.f_globals); scope.update(fr.f_locals)

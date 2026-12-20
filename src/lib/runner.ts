@@ -1,6 +1,7 @@
 import type { Analysis, Done, InputReq, Step } from './types'
 const LIMIT_MS = 15000
-export interface Fig { step: number; png: string; title: string }
+export interface Fig { step: number; png: string; title: string; alt?: string }
+export interface CheckResult { passed: boolean; stage?: 'run' | 'check'; kind?: 'assert' | 'error'; type?: string; msg?: string; line?: number | null; out?: string; file?: string; fileLine?: number }
 export interface RunHandlers { onStatus: (s: string) => void; onSteps: (b: Step[]) => void; onInput: (d: InputReq) => void; onFigure: (f: Fig) => void }
 
 /** One Pyodide worker. Static analysis, dataset files and program runs all go through it, sequentially. */
@@ -31,7 +32,7 @@ export class Runner {
         case 'steps': this.h?.onSteps(JSON.parse(d.steps)); break
         case 'figure': this.h?.onFigure(JSON.parse(d.fig)); break
         case 'input': clearTimeout(this.t); this.h?.onInput(d); break
-        case 'analysis': case 'files': { const p = this.pend.get(d.rid); this.pend.delete(d.rid); p?.res((d.type === 'analysis' ? JSON.parse(d.result) : true) as never); break }
+        case 'analysis': case 'files': case 'checked': { const p = this.pend.get(d.rid); this.pend.delete(d.rid); if (d.type === 'checked') clearTimeout(this.t); p?.res((d.type === 'files' ? true : JSON.parse(d.result)) as never); break }
         case 'done': clearTimeout(this.t); this.busy = false; this.fail = null; this.resolveRun?.(JSON.parse(d.result)); break
         case 'fail': {
           clearTimeout(this.t); const err = new Error(d.msg)
@@ -50,6 +51,8 @@ export class Runner {
   analyze(code: string): Promise<Analysis> { if (this.busy) return Promise.reject(new Error('busy')); return this.call<Analysis>({ cmd: 'analyze', code }) }
   /** Make the worker's in-browser file system hold exactly these data files (never uploaded anywhere). */
   files(files: { name: string; text: string }[]): Promise<boolean> { return this.call<boolean>({ cmd: 'files', files }) }
+  /** Run the learner's program and an exercise's assertions (no tracing). Stopped after the time limit like any run. */
+  check(code: string, check: string, inputs: string[]): Promise<CheckResult> { if (this.busy) this.stop(new Error('cancelled')); this.arm(); return this.call<CheckResult>({ cmd: 'check', code, check, inputs }) }
   run(code: string, h: RunHandlers): Promise<Done> {
     if (this.busy) this.stop(new Error('cancelled'))
     return new Promise<Done>((resolve, reject) => {

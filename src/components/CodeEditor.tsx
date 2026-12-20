@@ -7,7 +7,7 @@ import { lintMessage } from '@/lib/errors'
 
 loader.config({ paths: { vs: monacoBase() } })
 
-export interface EdProps { value: string; onChange: (v: string) => void; readOnly: boolean; dark: boolean; cur: number | null; prev: number | null; err: number | null; syntax: PyError | null; lint: LintItem[]; fontSize: number }
+export interface EdProps { value: string; path?: string; onChange: (v: string) => void; readOnly: boolean; dark: boolean; cur: number | null; prev: number | null; err: number | null; syntax: PyError | null; lint: LintItem[]; fontSize: number }
 export default function CodeEditor(p: EdProps) {
   const ed = useRef<Parameters<OnMount>[0] | null>(null), mo = useRef<Parameters<OnMount>[1] | null>(null), deco = useRef<ReturnType<Parameters<OnMount>[0]['createDecorationsCollection']> | null>(null)
   const onMount: OnMount = (e, m) => { ed.current = e; mo.current = m; deco.current = e.createDecorationsCollection([]); paint() }
@@ -25,6 +25,6 @@ export default function CodeEditor(p: EdProps) {
     const model = e.getModel(); if (model) m.editor.setModelMarkers(model, 'pylens', mk)
   }
   useEffect(paint) // eslint-disable-line react-hooks/exhaustive-deps
-  return (<Editor height="100%" language="python" value={p.value} theme={p.dark ? 'vs-dark' : 'light'} onChange={v => p.onChange(v ?? '')} onMount={onMount}
+  return (<Editor height="100%" language="python" path={p.path ? `inmemory://pylens/${p.path}` : undefined} value={p.value} theme={p.dark ? 'vs-dark' : 'light'} onChange={v => p.onChange(v ?? '')} onMount={onMount}
     options={{ readOnly: p.readOnly, minimap: { enabled: false }, fontSize: p.fontSize, glyphMargin: true, scrollBeyondLastLine: false, automaticLayout: true, lineNumbersMinChars: 3, tabSize: 4, wordWrap: 'on', padding: { top: 8 }, ariaLabel: 'Python code editor' }} />)
 }

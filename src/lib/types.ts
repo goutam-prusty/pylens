@@ -33,7 +33,7 @@ export interface Graph {
 export interface LintItem { line: number; end: number; code: string; data: Record<string, string> }
 export interface PyError {
   kind: 'syntax' | 'runtime' | 'limit' | 'timeout' | 'worker'
-  type: string; msg: string; line: number | null; col?: number | null; endLine?: number | null; endCol?: number | null; text?: string
+  type: string; msg: string; line: number | null; col?: number | null; endLine?: number | null; endCol?: number | null; text?: string; file?: string; fileLine?: number; fileFunc?: string
   chain?: { func: string; line: number }[]
   name?: string; near?: string[]; attr?: string; otype?: string; key?: string; module?: string
 }

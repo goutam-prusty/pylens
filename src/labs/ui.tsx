@@ -5,7 +5,7 @@ export interface LabMeta { id: string; title: string; group: string; kind: 'inte
 export function LabFrame({ m, children, onReset, onOpenExample }: { m: LabMeta; children: ReactNode; onReset: () => void; onOpenExample: (id: string) => void }) {
   const [lvl, setLvl] = useState<'simple' | 'tech'>('simple')
   return (<section className="lab" data-testid={`lab-${m.id}`}>
-    <header className="lab-head"><div><h2>{m.title}</h2><span className={`badge ${m.kind === 'simulation' ? 'b-sim' : 'b-viz'}`}>{m.kind === 'simulation' ? 'Guided simulation' : 'Interactive visualization · real calculations in your browser'}</span></div>
+    <header className="lab-head"><div><h1>{m.title}</h1><span className={`badge ${m.kind === 'simulation' ? 'b-sim' : 'b-viz'}`}>{m.kind === 'simulation' ? 'Guided simulation' : 'Interactive visualization · real calculations in your browser'}</span></div>
       <div className="flex items-center gap-2"><div className="seg"><button className={lvl === 'simple' ? 'on' : ''} onClick={() => setLvl('simple')}>Simple</button><button className={lvl === 'tech' ? 'on' : ''} onClick={() => setLvl('tech')}>Technical</button></div><button className="btn" onClick={onReset}>↺ Reset</button></div></header>
     <p className="lab-expl">{lvl === 'simple' ? m.simple : m.tech}</p>
     <div className="lab-body">{children}</div>

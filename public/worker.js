@@ -9,7 +9,7 @@ function boot() {
     post({ type: "status", msg: "Loading Python runtime (first run only)…" });
     ready = (async () => {
       const p = await loadPyodide();
-      p.runPython(await (await fetch("/tracer.py?v=8")).text());
+      p.runPython(await (await fetch("/tracer.py?v=9")).text());
       return p;
     })().catch((e) => { ready = null; throw e; });
   }
@@ -24,11 +24,20 @@ onmessage = async (e) => {
       // The list is the complete set: anything mounted earlier and no longer listed (removed by the user) is deleted.
       const keep = new Set(m.files.map((f) => f.name));
       for (const name of mounted) if (!keep.has(name)) { try { py.FS.unlink("/home/pyodide/" + name); } catch (_) { /* the program already removed it */ } }
-      mounted = [...keep];
+      const before = mounted; mounted = [...keep];
       for (const f of m.files) py.FS.writeFile("/home/pyodide/" + f.name, f.text);
+      // The interpreter outlives a run, so the student's own modules are forgotten here and imported afresh from the new text.
+      py.globals.set("_USER_MODS", JSON.stringify([...new Set([...keep, ...before])].filter((n) => n.endsWith(".py"))));
+      py.runPython("purge_modules(_USER_MODS)");
       post({ type: "files", rid: m.rid }); return;
     }
     if (m.cmd === "analyze") { py.globals.set("USER_CODE", m.code); post({ type: "analysis", rid: m.rid, result: py.runPython("analyze(USER_CODE)") }); return; }
+    if (m.cmd === "check") {
+      const mods = JSON.parse((py.globals.set("USER_CODE", m.code + "\n" + m.check), py.runPython("imports_of(USER_CODE)")));
+      if (mods.length) { post({ type: "status", msg: "Loading Python packages (" + mods.join(", ") + ")…" }); await py.loadPackagesFromImports(m.code + "\n" + m.check, { messageCallback: () => {}, errorCallback: () => {} }); py.runPython("preimport(USER_CODE)"); }
+      py.globals.set("CHK_USER", m.code); py.globals.set("CHK_CHECK", m.check); py.globals.set("CHK_INPUTS", JSON.stringify(m.inputs || []));
+      post({ type: "checked", rid: m.rid, result: py.runPython("check_solution(CHK_USER, CHK_CHECK, CHK_INPUTS)") }); return;
+    }
     if (m.cmd === "run") {
       py.globals.set("USER_CODE", m.code);
       const mods = JSON.parse(py.runPython("imports_of(USER_CODE)"));

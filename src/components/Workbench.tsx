@@ -8,7 +8,13 @@ import { explainStep, diffVars } from '@/lib/explain'
 import { explainError } from '@/lib/errors'
 import { runner, type Fig } from '@/lib/runtime'
 import { readLocal, safeName } from '@/lib/upload'
-import { isDirty, type Session } from '@/lib/session'
+import { isDirty, type Session, type SFile, type Loaded } from '@/lib/session'
+import type { CheckResult } from '@/lib/runtime'
+import { Dialog, Menu, MenuItem, Tabs, TabPanel, CodeBlock } from './ui'
+import { useApp, STARTER } from './Providers'
+import { saveProject, newId, saveDraft, getProject } from '@/lib/library'
+import { mark } from '@/lib/progress'
+import { useRouter } from 'next/navigation'
 import { isShortcut } from '@/lib/keys'
 import type { Example } from '@/lib/examples'
 import { BY_ID } from '@/lib/examples'
@@ -17,20 +23,25 @@ import Memory from './Memory'
 import Flowchart from './Flowchart'
 
 const CodeEditor = dynamic(() => import('./CodeEditor'), { ssr: false, loading: () => <div className="p-4 text-muted">Loading editor…</div> })
-export interface Loaded { code: string; name: string; example?: Example; nonce: number }
-const STARTER = '# Paste Python here, open a file, or choose an example.\nprint("Hello, PyLens!")\n'
+export type { Loaded }
 type RTab = 'flow' | 'map' | 'memory' | 'data'; type BTab = 'explain' | 'vars' | 'stack' | 'timeline'
+const RESERVED = new Set('random json math os sys re csv time datetime collections itertools functools string typing pandas numpy scipy sklearn matplotlib unittest test io copy statistics logging pathlib dataclasses enum abc array heapq bisect queue types operator textwrap shutil subprocess threading asyncio sqlite3 decimal fractions secrets hashlib base64 struct pickle glob tempfile traceback warnings inspect dis gc weakref contextlib tkinter turtle'.split(' '))
 export const DATASETS = ['orders.csv', 'employees.csv', 'departments.csv', 'customers.csv', 'housing.csv', 'monthly_sales.csv', 'docs.json', 'api_response.json']
 
-export default function Workbench({ loaded, session, dark, pres, setPres, level, setLevel, onHome }: { loaded: Loaded; session: MutableRefObject<Session | null>; dark: boolean; pres: boolean; setPres: (b: boolean) => void; level: Level; setLevel: (l: Level) => void; onHome: () => void }) {
+export default function Workbench({ loaded, session, dark, pres, setPres, level, setLevel, editorSize }: { loaded: Loaded; session: MutableRefObject<Session | null>; dark: boolean; pres: boolean; setPres: (b: boolean) => void; level: Level; setLevel: (l: Level) => void; editorSize: number }) {
+  const router = useRouter(), app = useApp()
   /* returning to the same program restores it; a newly chosen program starts from what was loaded */
   const [kept] = useState(() => (session.current?.nonce === loaded.nonce ? session.current : null))
-  const start: Pick<Session, 'code' | 'base' | 'name' | 'ex'> = kept ?? { code: loaded.code, base: loaded.code, name: loaded.name, ex: loaded.example }
+  const start: Pick<Session, 'code' | 'base' | 'name' | 'ex' | 'modules' | 'baseModules' | 'active' | 'exercise' | 'project' | 'savedId'> = kept ?? { code: loaded.code, base: loaded.code, name: loaded.name, ex: loaded.example, modules: loaded.modules ?? [], baseModules: loaded.modules ?? [], active: loaded.name, exercise: loaded.exercise, project: loaded.project, savedId: loaded.savedId }
   const [code, setCode] = useState(start.code), [base, setBase] = useState(start.base), [name, setName] = useState(start.name), [ex, setEx] = useState<Example | undefined>(start.ex)
+  const [modules, setModules] = useState<SFile[]>(start.modules), [baseModules, setBaseModules] = useState<SFile[]>(start.baseModules), [active, setActive] = useState(start.active), [savedId, setSavedId] = useState(start.savedId)
+  const exercise = start.exercise, project = start.project
+  const [nameDlg, setNameDlg] = useState<null | { title: string; initial: string; label: string; ok: string; check: (n: string) => string; go: (n: string) => void }>(null), [saveDlg, setSaveDlg] = useState(false), [delDlg, setDelDlg] = useState<string | null>(null)
+  const [chk, setChk] = useState<null | CheckResult>(null), [checking, setChecking] = useState(false), [hints, setHints] = useState(0), [showSol, setShowSol] = useState(false), [tries, setTries] = useState(0)
   const [an, setAn] = useState<Analysis | null>(null), [steps, setSteps] = useState<Step[]>([]), [done, setDone] = useState<Done | null>(null), [status, setStatus] = useState(''), [waiting, setWaiting] = useState<InputReq | null>(null)
   const [figs, setFigs] = useState<Fig[]>([]), [running, setRunning] = useState(false), [cur, setCur] = useState(0), [follow, setFollow] = useState(true), [play, setPlay] = useState(false), [speed, setSpeed] = useState(900)
   const [rtab, setRtab] = useState<RTab>('flow'), [btab, setBtab] = useState<BTab>('explain'), [otab, setOtab] = useState<'out' | 'err'>('out'), [mtab, setMtab] = useState<'code' | RTab | BTab | 'out'>('code')
-  const [fit, setFit] = useState(0), [msg, setMsg] = useState<string | null>(null), [confirm, setConfirm] = useState<null | (() => void)>(null), [drag, setDrag] = useState(false), [userFiles, setUserFiles] = useState<Session['userFiles']>(() => session.current?.userFiles ?? [])
+  const [fit, setFit] = useState(0), [msg, setMsg] = useState<string | null>(null), [confirm, setConfirm] = useState<null | (() => void)>(null), [drag, setDrag] = useState(false), [userFiles, setUserFiles] = useState<Session['userFiles']>(() => (kept ? kept.userFiles : loaded.userFiles ?? session.current?.userFiles ?? []))
   const [quiz, setQuiz] = useState(false), [answered, setAnswered] = useState<Record<number, 'true' | 'false'>>({}), [showFiles, setShowFiles] = useState(false), [undo, setUndo] = useState<string | null>(kept?.undo ?? null)
   const [split, setSplit] = useState(42), [vsplit, setVsplit] = useState(62), [pp, setPp] = useState({ vars: true, out: true, map: true }), [wide, setWide] = useState(true)
   const inputs = useRef<string[]>([]), runId = useRef(0), fileIn = useRef<HTMLInputElement>(null), dataIn = useRef<HTMLInputElement>(null)
@@ -40,7 +51,10 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   /* load a program from the shell (example / navigator) */
   useEffect(() => { inputs.current = [...(start.ex?.inputs ?? [])]; reset(); setOtab('out'); setMtab('code')
     const f = start.ex?.focus; setRtab(f === 'data' ? 'data' : f === 'stats' || f === 'ml' ? 'data' : 'flow'); setBtab('explain') }, [loaded.nonce]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { session.current = { nonce: loaded.nonce, code, base, name, ex, undo, userFiles } }, [session, loaded.nonce, code, base, name, ex, undo, userFiles])
+  useEffect(() => { session.current = { nonce: loaded.nonce, code, base, name, ex, undo, userFiles, modules, baseModules, active, exercise, project, savedId } }, [session, loaded.nonce, code, base, name, ex, undo, userFiles, modules, baseModules, active, exercise, project, savedId])
+  useEffect(() => { if (active !== name && !modules.some(f => f.name === active)) setActive(name) }, [active, name, modules])
+  /* an automatic draft, so a refresh or a crashed tab never loses work */
+  useEffect(() => { if (!isDirty({ code, base, modules, baseModules }) && !savedId) return; const t = setTimeout(() => saveDraft({ name, code, modules, active, updated: Date.now(), savedId }), 800); return () => clearTimeout(t) }, [code, base, modules, baseModules, name, active, savedId])
   useEffect(() => () => { if (runner.isBusy) runner.stop() }, [])  // a run left behind would block analysis on return
   /* static analysis (flowchart + syntax + lint) whenever the code changes */
   useEffect(() => { if (running) return; const t = setTimeout(() => { runner.analyze(code).then(setAn).catch(() => {}) }, 350); return () => clearTimeout(t) }, [code, running])
@@ -63,9 +77,10 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   const pending = quiz && !!s && !!inf && gi?.node.get(inf.node)?.kind === 'if' && !!steps[c + 1] && !answered[c] && c === cur && !running
   const x = useMemo(() => (s && inf && d ? explainStep({ steps, info: d.info, gi, i: c, level, out: done?.out ?? liveOut(done, waiting), ins: done?.ins ?? [] }) : null), [s, inf, d, gi, c, level, steps, done, waiting])
   const outText = done?.out ?? waiting?.out ?? ''
+  const announce = running ? 'Running' : steps.length && !play && x && s ? `Step ${c + 1} of ${steps.length}, line ${s.line}. ${[...x.happened, x.now].join(' ').replace(/`/g, '')}` : ''
   const isMap = (o: string | undefined) => o
 
-  async function ensureFiles(e?: Example) { const need = new Set([...(e?.datasets ?? []), ...DATASETS.filter(n => code.includes(n))]); const files = [...userFiles]
+  async function ensureFiles(e?: Example) { const all = code + '\n' + modules.map(f => f.text).join('\n'), need = new Set([...(e?.datasets ?? []), ...(project?.data ?? []), ...DATASETS.filter(n => all.includes(n))]); const files = [...userFiles, ...modules]
     for (const n of need) if (!files.some(f => f.name === n)) { const r = await fetch('/datasets/' + n); if (r.ok) files.push({ name: n, text: await r.text() }) }
     await runner.files(files) }   // always sent, even when empty: that is what deletes removed files
   async function run() {
@@ -84,13 +99,39 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   const submit = (v: string) => { setWaiting(null); runner.submit(v) }
 
   /* program loading, with protection for unsaved edits */
-  const dirty = isDirty({ code, base })
+  const dirty = isDirty({ code, base, modules, baseModules })
   const guard = (fn: () => void) => (dirty ? setConfirm(() => fn) : fn())
-  const loadText = (text: string, nm: string, e?: Example) => { setCode(text); setBase(text); setName(nm); setEx(e); reset(); setMsg(`Loaded ${nm} (${text.split('\n').length} lines)`); setMtab('code') }
+  const loadText = (text: string, nm: string, e?: Example) => { setCode(text); setBase(text); setName(nm); setEx(e); setModules([]); setBaseModules([]); setActive(nm); setSavedId(undefined); reset(); setMsg(`Loaded ${nm} (${text.split('\n').length} lines)`); setMtab('code') }
   async function pickFile(f: File | undefined) { if (!f) return; const r = await readLocal(f, 'py'); if (!r.ok) return setMsg(r.msg); guard(() => loadText(r.text, r.name)) }
   async function pickData(fl: FileList | null) { if (!fl) return; for (const f of Array.from(fl)) { const r = await readLocal(f, 'data'); if (!r.ok) { setMsg(r.msg); continue } const nm = safeName(r.name); setUserFiles(p => [...p.filter(q => q.name !== nm), { name: nm, text: r.text }]); setMsg(`Dataset ${nm} is ready: open it with the file name "${nm}". It stays in your browser.`) } }
   /* a run in progress (for example paused at input()) could still open the file, so it is stopped */
   const removeFile = (nm: string) => { setUserFiles(p => p.filter(q => q.name !== nm)); const stopped = running; if (stopped) reset(); setMsg(`Removed ${nm}.${stopped ? ' The running program was stopped.' : ''}`) }
+
+  /* ---- project files ---- */
+  const checkName = (n: string, except?: string) => {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*\.py$/.test(n)) return 'Use letters, digits and underscores, ending in .py (for example helpers.py).'
+    if (n === except) return ''
+    if (n === name || modules.some(f => f.name === n)) return `There is already a file called ${n}.`
+    if (userFiles.some(f => f.name === n)) return 'A data file already has that name.'
+    if (RESERVED.has(n.slice(0, -3))) return `${n} would hide Python’s own “${n.slice(0, -3)}” module. Choose another name.`
+    return ''
+  }
+  const askAdd = () => setNameDlg({ title: 'Add a Python file', initial: 'helpers.py', label: 'File name', ok: 'Add file', check: n => checkName(n), go: n => { setModules(ms => [...ms, { name: n, text: `# ${n}\n` }]); setActive(n); reset(); setMsg(`Added ${n}. Import it from your program with: import ${n.slice(0, -3)}`) } })
+  const askRename = () => setNameDlg({ title: `Rename ${active}`, initial: active, label: 'New name', ok: 'Rename', check: n => checkName(n, active), go: n => { const old = active; if (old === name) setName(n); else setModules(ms => ms.map(f => (f.name === old ? { ...f, name: n } : f))); setActive(n); reset() } })
+  const deleteFile = (n: string) => { setModules(ms => ms.filter(f => f.name !== n)); if (active === n) setActive(name); setDelDlg(null); reset(); setMsg(`Deleted ${n}.`) }
+  const makeRunFile = (n: string) => { const m = modules.find(f => f.name === n); if (!m) return; const old = { name, text: code }, swapped = modules.map(f => (f.name === n ? old : f)); setModules(swapped); setBaseModules(swapped); setName(m.name); setCode(m.text); setBase(m.text); setActive(m.name); reset(); setMsg(`${m.name} is now the file that runs.`) }
+  const download = () => { const text = onMain ? code : modules.find(f => f.name === active)?.text ?? '', a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/x-python' })); a.download = active; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
+  const doSave = (projName: string) => { const id = savedId ?? newId(), r = saveProject({ id, name: projName, updated: 0, main: name, files: [{ name, text: code }, ...modules], data: userFiles }); if (!r.ok) { setMsg(r.msg); return }
+    setSavedId(id); setBase(code); setBaseModules(modules); setSaveDlg(false); setMsg(`Saved “${projName}” in this browser. Find it under Saved work.`) }
+  const save = () => (savedId ? doSave(getProject(savedId)?.name ?? name.replace(/\.py$/, '')) : setSaveDlg(true))
+
+  /* ---- practice: check the learner's code against the exercise's tests ---- */
+  async function runCheck() {
+    if (!exercise) return; setChecking(true); setChk(null); setTries(t => t + 1)
+    try { const r = await runner.check(code, exercise.check, exercise.inputs ?? []); setChk(r); if (r.passed) { mark('done', exercise.id); setMsg('All checks passed.') } }
+    catch (e) { setChk({ passed: false, stage: 'run', kind: 'error', type: 'Runtime stopped', msg: (e as Error).message, line: null, out: '' }) }
+    finally { setChecking(false) }
+  }
   const applyFix = (line: number, text: string) => { setUndo(code); const L = code.split('\n'); L[line - 1] = text; setCode(L.join('\n')); reset(); setMsg('Change applied. Use “Undo change” to go back.') }
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(t) }, [msg])
   useEffect(() => { const k = (e: KeyboardEvent) => { if (!isShortcut(e)) return
@@ -98,13 +139,22 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [cur, go, pres, setPres])
 
   const curLine = s ? s.line : null, prevLine = c > 0 && inf && inf.trans !== 'again' ? steps[c - 1].line : null, errLine = errStep != null ? steps[errStep].line : synErr?.line ?? null
-  const edProps = { value: code, onChange: setCode, readOnly: running, dark, cur: running || steps.length ? curLine : null, prev: prevLine, err: errLine, syntax: synErr, lint: an && an.ok ? an.lint : [], fontSize: pres ? 20 : 14 }
+  const onMain = active === name, activeText = onMain ? code : modules.find(f => f.name === active)?.text ?? ''
+  const edProps = { value: activeText, path: active, onChange: (v: string) => (onMain ? setCode(v) : setModules(ms => ms.map(f => (f.name === active ? { ...f, text: v } : f)))), readOnly: running, dark, cur: onMain && (running || steps.length) ? curLine : null, prev: onMain ? prevLine : null, err: onMain ? errLine : null, syntax: onMain ? synErr : null, lint: onMain && an && an.ok ? an.lint : [], fontSize: pres ? 20 : editorSize }
   const waitingNode = waiting && s ? s.node : null
   const nextDisabled = c >= last || pending
 
   /* ---- panels ---- */
-  const editor = (<div className={`relative h-full ${drag ? 'drop-on' : ''}`} onDragOver={e => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); pickFile(e.dataTransfer.files[0]) }}>
-    <CodeEditor {...edProps} />{drag && <div className="drop-hint">Drop a .py file to open it</div>}</div>)
+  const fileList = [{ n: name, main: true }, ...modules.map(f => ({ n: f.name, main: false }))]
+  const fileKey = (e: React.KeyboardEvent) => { const i = fileList.findIndex(f => f.n === active); let n = -1; if (e.key === 'ArrowRight') n = (i + 1) % fileList.length; else if (e.key === 'ArrowLeft') n = (i - 1 + fileList.length) % fileList.length; if (n >= 0) { e.preventDefault(); setActive(fileList[n].n); setTimeout(() => document.getElementById('ftab-' + fileList[n].n)?.focus(), 0) } }
+  const fileTabs = (<div className="filetabs" role="tablist" aria-label="Project files" onKeyDown={fileKey}>{fileList.map(f => <span key={f.n} className={`ftab ${active === f.n ? 'on' : ''}`}>
+    <button id={'ftab-' + f.n} role="tab" className="tabbtn" aria-selected={active === f.n} tabIndex={active === f.n ? 0 : -1} onClick={() => setActive(f.n)} data-testid={`ftab-${f.n}`}>{f.n}{f.main && <span className="run-mark"> · runs</span>}</button>
+    {!f.main && <button className="x" aria-label={`Delete ${f.n}`} onClick={() => setDelDlg(f.n)}><span aria-hidden="true">×</span></button>}</span>)}
+    <button className="ftab-add" onClick={askAdd} data-testid="add-file">+ Add file</button></div>)
+  const editor = (<div className="flex h-full min-h-0 flex-col">{fileTabs}
+    <div className={`relative min-h-0 flex-1 ${drag ? 'drop-on' : ''}`} onDragOver={e => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); pickFile(e.dataTransfer.files[0]) }}>
+      <CodeEditor {...edProps} />{drag && <div className="drop-hint">Drop a .py file to open it</div>}</div>
+    <p className="hint-bar" style={{ margin: 0 }}>Tab indents. To move focus out of the editor with Tab, press Ctrl+M first (Ctrl+Shift+M on a Mac).{!onMain && ' You are editing a module; Run always runs ' + name + '.'}</p></div>)
   const flow = !gi ? <Empty t={synErr ? 'The flowchart appears once the code has no syntax errors. See the Error Inspector.' : an && an.ok && !an.graph ? an.note ?? '' : 'Preparing the flowchart…'} /> : s && d ? (<Flowchart gi={gi} d={d} info={d.info} cur={c} follow={follow} fitNonce={fit} waitingNode={waitingNode} errNode={errNode} big={pres} onNode={id => { const v = d.visits.get(id); if (v?.length) go(v.find(i => i > c) ?? v[0]) }} />)
     : <Flowchart gi={gi} d={{ info: [], vedges: new Map(), visits: new Map(), edgeUse: new Map(), excSteps: [] }} info={[]} cur={0} follow={false} fitNonce={fit} waitingNode={null} errNode={null} big={pres} onNode={() => {}} />
   const rpanel: Record<RTab, React.ReactNode> = {
@@ -121,36 +171,59 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   const outPanel = otab === 'out' ? (<div><Console out={outText} upto={waiting && c === last ? outText.length : s ? Math.min(s.out, outText.length || s.out) : 0} prevUpto={steps[c - 1]?.out ?? 0} ins={done?.ins ?? []} waiting={waiting && c === last ? waiting : null} onSubmit={submit} supported={runner.inputSupported} />
     {figs.filter(f => f.step <= c || (!!done && c === last)).map((f, i) => <figure key={i} className="fig"><img src={'data:image/png;base64,' + f.png} alt={f.title || 'Matplotlib figure'} /><figcaption>Rendered by real Matplotlib{f.title ? ` · ${f.title}` : ''}</figcaption></figure>)}</div>)
     : <ErrorInspector r={report} lint={an && an.ok ? an.lint : []} code={code} onApply={applyFix} />
-  const tabs = (items: [string, string, boolean?][], v: string, set: (x: never) => void) => <div className="tabs" role="tablist">{items.map(([id, l, badge]) => <button key={id} role="tab" aria-selected={v === id} onClick={() => set(id as never)} className={v === id ? 'on' : ''}>{l}{badge && <i className="dot" />}</button>)}</div>
+  const tabs = (base: string, label: string, items: [string, string, boolean?][], v: string, set: (x: never) => void) => <Tabs idBase={base} label={label} items={items.map(([id, l, b]) => ({ id, label: l, badge: b }))} value={v} onChange={set as never} />
+  const panelOf = (base: string, id: string, cls: string, children: React.ReactNode) => <div role="tabpanel" id={`${base}-panel-${id}`} aria-labelledby={`${base}-tab-${id}`} className={cls} tabIndex={0}>{children}</div>
 
   const controls = (<div className="controls" data-testid="controls">
-    <button className="btn-primary" onClick={run} disabled={running && !waiting && false} data-testid="run">{running ? '↻ Restart' : '▶ Run'}</button>
-    <button className="btn" onClick={() => go(0)} disabled={!steps.length} aria-label="First step">⏮</button><button className="btn" onClick={() => go(cur - 1)} disabled={c <= 0} aria-label="Previous step" data-testid="prev">◀ Back</button>
+    <button className="btn-primary" onClick={run} disabled={running && !waiting && false} data-testid="run"><span aria-hidden="true">{running ? '↻' : '▶'}</span> {running ? 'Restart' : 'Run'}</button>
+    <button className="btn" onClick={() => go(0)} disabled={!steps.length} aria-label="First step"><span aria-hidden="true">⏮</span></button><button className="btn" onClick={() => go(cur - 1)} disabled={c <= 0} aria-label="Previous step" data-testid="prev">◀ Back</button>
     <button className="btn" onClick={() => setPlay(p => !p)} disabled={!steps.length} aria-label={play ? 'Pause' : 'Play'} data-testid="play">{play ? '⏸ Pause' : '⏵ Play'}</button>
-    <button className="btn" onClick={() => go(cur + 1)} disabled={nextDisabled} aria-label="Next step" data-testid="next">Next ▶</button><button className="btn" onClick={() => go(last)} disabled={!steps.length} aria-label="Last step">⏭</button>
+    <button className="btn" onClick={() => go(cur + 1)} disabled={nextDisabled} aria-label="Next step" data-testid="next">Next ▶</button><button className="btn" onClick={() => go(last)} disabled={!steps.length} aria-label="Last step"><span aria-hidden="true">⏭</span></button>
     <input type="range" min={0} max={Math.max(0, last)} value={c} onChange={e => go(+e.target.value)} disabled={!steps.length} aria-label="Step position" className="flex-1" style={{ minWidth: 80 }} />
     <span className="mono text-xs text-muted" data-testid="stepcount">{steps.length ? `step ${c + 1}/${steps.length}${running ? '+' : ''}` : '—'}</span>
     <select value={speed} onChange={e => setSpeed(+e.target.value)} aria-label="Playback speed" className="sel"><option value={1600}>slow</option><option value={900}>normal</option><option value={350}>fast</option></select>
     {running && !follow && <button className="btn" onClick={() => { setFollow(true); setCur(last) }}>live ●</button>}
-    <label className="chk"><input type="checkbox" checked={quiz} onChange={e => setQuiz(e.target.checked)} /> Quiz me</label></div>)
+    <label className="chk"><input type="checkbox" checked={quiz} onChange={e => setQuiz(e.target.checked)} /> Predict each branch</label></div>)
 
-  const toolbar = (<div className="toolbar"><button className="btn" onClick={onHome}>← Curriculum</button>
-    <button className="btn" onClick={() => fileIn.current?.click()} data-testid="open-file">⬆ Open .py file</button><input ref={fileIn} type="file" accept=".py,text/x-python" hidden data-testid="file-input" onChange={e => { pickFile(e.target.files?.[0]); e.target.value = '' }} />
-    <button className="btn" onClick={() => setShowFiles(true)}>🗂 Data files{userFiles.length ? ` (${userFiles.length})` : ''}</button><input ref={dataIn} type="file" accept=".csv,.json,.txt" multiple hidden onChange={e => { pickData(e.target.files); e.target.value = '' }} />
-    <button className="btn" onClick={() => guard(() => { setCode(base); reset() })} disabled={code === base}>Reset to original</button>
+  const toolbar = (<div className="toolbar" role="toolbar" aria-label="File actions">
+    <button className="btn" onClick={() => fileIn.current?.click()} data-testid="open-file"><span aria-hidden="true">⬆</span> Open .py file</button><input ref={fileIn} type="file" accept=".py,text/x-python" hidden aria-hidden="true" tabIndex={-1} data-testid="file-input" onChange={e => { pickFile(e.target.files?.[0]); e.target.value = '' }} />
+    <button className="btn" onClick={() => setShowFiles(true)}><span aria-hidden="true">🗂</span> Data files{userFiles.length ? ` (${userFiles.length})` : ''}</button><input ref={dataIn} type="file" accept=".csv,.json,.txt" multiple hidden aria-hidden="true" tabIndex={-1} onChange={e => { pickData(e.target.files); e.target.value = '' }} />
+    <button className="btn" onClick={save} data-testid="save">{savedId ? 'Save' : 'Save…'}</button>
+    <Menu label="File" testid="file-menu" align="left">
+      <MenuItem onClick={askAdd}>Add a Python file…</MenuItem><MenuItem onClick={askRename}>Rename {active}…</MenuItem>
+      <MenuItem onClick={() => makeRunFile(active)} disabled={onMain}>Make {onMain ? 'this' : active} the file that runs</MenuItem><MenuItem onClick={() => setDelDlg(active)} disabled={onMain}>Delete {onMain ? 'file' : active}…</MenuItem><MenuItem onClick={download}>Download {active}</MenuItem><hr />
+      <MenuItem onClick={() => guard(() => { setCode(base); setModules(baseModules); reset() })} disabled={!dirty}>Reset to original</MenuItem>
+      <MenuItem onClick={() => guard(() => loadText(STARTER, 'untitled.py'))}>Clear everything</MenuItem><MenuItem onClick={() => app.open({ kind: 'new' })}>New program</MenuItem><MenuItem onClick={() => router.push('/projects')}>Saved work…</MenuItem></Menu>
     {undo !== null && <button className="btn" onClick={() => { setCode(undo); setUndo(null); reset() }}>Undo change</button>}
-    <button className="btn" onClick={() => guard(() => loadText(STARTER, 'untitled.py'))}>Clear</button>
     <span className="mono truncate text-sm text-muted" data-testid="filename">{name}{dirty ? ' • edited' : ''}</span>
-    <span className="ml-auto flex items-center gap-2 text-xs text-muted">{status && <span className="status" data-testid="status">{status}</span>}<span title="Source code and data never leave your browser">🔒 runs in your browser</span>
-      <button className="btn" onClick={() => setFit(n => n + 1)} aria-label="Fit flowchart">⤢ Fit</button><button className="btn" onClick={() => { setPres(!pres); setMtab('code') }} data-testid="present">{pres ? 'Exit presentation' : '🖥 Present'}</button></span></div>)
+    <span className="ml-auto flex items-center gap-2 text-xs text-muted">{status ? <span className="status" role="status" data-testid="status">{status}</span> : <span className="runtime ok"><i aria-hidden="true" /> Python runs in your browser</span>}
+      <button className="btn" onClick={() => setFit(n => n + 1)} aria-label="Fit flowchart to view"><span aria-hidden="true">⤢</span> Fit</button><button className="btn" onClick={() => { setPres(!pres); setMtab('code') }} data-testid="present" aria-pressed={pres}>{pres ? 'Exit presentation' : 'Present'}</button></span></div>)
+  const coach = exercise ? (<section className="coach" aria-labelledby="coach-h" data-testid="coach">
+    <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}><h2 id="coach-h">{exercise.title}</h2><span className="tag neutral">{exercise.kind === 'debug' ? 'debugging task' : exercise.kind}</span><a className="small" href={`/practice/${exercise.id}`}>Open on its own page</a></div>
+    {exercise.prompt.split('\n\n').map((t, i) => <p key={i}>{t.split(/(`[^`]+`)/).map((q, j) => (q.startsWith('`') ? <code key={j}>{q.slice(1, -1)}</code> : q))}</p>)}
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '8px 0' }}>
+      <button className="btn-primary" onClick={runCheck} disabled={checking || running} data-testid="check">{checking ? 'Checking…' : 'Check my code'}</button>
+      <button className="btn" onClick={() => setHints(h => Math.min(exercise.hints.length, h + 1))} disabled={hints >= exercise.hints.length} data-testid="hint">{hints ? `Another hint (${hints} of ${exercise.hints.length})` : 'Show a hint'}</button>
+      <button className="btn" onClick={() => setShowSol(v => !v)} aria-expanded={showSol} disabled={!chk?.passed && tries < 2} data-testid="solution">{showSol ? 'Hide the solution' : 'Show a worked solution'}</button>
+      {!chk?.passed && tries < 2 && <span className="small muted">The solution unlocks after two attempts.</span>}</div>
+    {hints > 0 && <ol style={{ margin: '4px 0', paddingLeft: '1.3em' }} data-testid="hints">{exercise.hints.slice(0, hints).map((h, i) => <li key={i}>{h}</li>)}</ol>}
+    <div role="status" aria-live="polite" data-testid="check-result">{chk && (chk.passed ? <p className="ok"><b>✓ All checks passed.</b> {exercise.explanation}</p>
+      : chk.stage === 'run' ? <p className="bad"><b>Your program stopped with {chk.type}</b>{chk.line ? ` on line ${chk.line}` : ''}: {chk.msg}. Press Run to step through it and see where it went wrong.</p>
+      : chk.kind === 'assert' ? <p className="bad"><b>Not yet.</b> {chk.msg}</p> : <p className="bad"><b>The check could not run your code</b> ({chk.type}: {chk.msg}).</p>)}</div>
+    {showSol && <><CodeBlock code={exercise.solution} title="a worked solution" lines label="A worked solution" /><p>{exercise.explanation}</p></>}</section>)
+    : project ? (<details className="coach" data-testid="project-steps"><summary><b>{project.title}</b>: {project.steps.length} things to try</summary><ol style={{ paddingLeft: '1.3em' }}>{project.steps.map((st, i) => <li key={i}><b>{st.title}.</b> {st.text}</li>)}</ol></details>) : null
   const modals = (<>
     {msg && <div className="toast" role="status" data-testid="toast">{msg}</div>}
     {ex && <div className="note-bar">{ex.title}: {ex.desc}{ex.note ? ` · ${ex.note}` : ''}</div>}
-    {confirm && <div className="modal" role="dialog" aria-modal="true"><div className="card"><h3 className="font-semibold">Discard your changes?</h3><p className="my-2 text-sm text-muted">Your edits to “{name}” will be replaced. This cannot be undone.</p><div className="flex justify-end gap-2"><button className="btn" onClick={() => setConfirm(null)}>Keep editing</button><button className="btn-primary" onClick={() => { const f = confirm; setConfirm(null); f() }} data-testid="confirm-discard">Discard and continue</button></div></div></div>}
-    {showFiles && <div className="modal" role="dialog" aria-modal="true"><div className="card w-[min(32rem,92vw)]"><div className="flex justify-between"><h3 className="font-semibold">Data files in the browser file system</h3><button onClick={() => setShowFiles(false)} aria-label="Close">✕</button></div>
-      <p className="my-2 text-sm text-muted">Use the file name in your code, e.g. <code>pd.read_csv(&quot;orders.csv&quot;)</code>. Files are held in memory in your browser and are never uploaded.</p>
-      <div className="max-h-48 overflow-auto text-sm"><b>Sample datasets (synthetic)</b><ul className="mono">{DATASETS.map(n => <li key={n}>{n}</li>)}</ul>{userFiles.length > 0 && <><b>Your files</b><ul className="mono">{userFiles.map(f => <li key={f.name}>{f.name} <button className="text-bad" onClick={() => removeFile(f.name)}>remove</button></li>)}</ul></>}</div>
-      <button className="btn-primary mt-2" onClick={() => dataIn.current?.click()}>⬆ Add CSV / JSON from my computer</button></div></div>}
+    {confirm && <Dialog title="Discard your changes?" onClose={() => setConfirm(null)} footer={<><button className="btn" onClick={() => setConfirm(null)}>Keep editing</button><button className="btn-primary" data-testid="confirm-discard" onClick={() => { const f = confirm; setConfirm(null); f() }}>Discard and continue</button></>}><p style={{ margin: 0 }}>Your edits to “{name}” will be replaced. This cannot be undone.</p></Dialog>}
+    {showFiles && <Dialog title="Data files in the browser file system" onClose={() => setShowFiles(false)} footer={<button className="btn-primary" onClick={() => dataIn.current?.click()}>Add CSV or JSON from my computer</button>}>
+      <p style={{ marginTop: 0 }}>Use the file name in your code, for example <code>pd.read_csv(&quot;orders.csv&quot;)</code>. Files are held in memory in your browser and are never uploaded.</p>
+      <h3 className="h3">Sample datasets (synthetic)</h3><ul className="mono small" style={{ paddingLeft: '1.2em' }}>{DATASETS.map(n => <li key={n}>{n}</li>)}</ul>
+      {userFiles.length > 0 && <><h3 className="h3">Your files</h3><ul className="mono small" style={{ paddingLeft: '1.2em' }}>{userFiles.map(f => <li key={f.name}>{f.name} <button className="btn btn-quiet btn-danger" aria-label={`Remove ${f.name}`} onClick={() => removeFile(f.name)}>remove</button></li>)}</ul></>}</Dialog>}
+    {nameDlg && <NameDialog d={nameDlg} onClose={() => setNameDlg(null)} />}
+    {delDlg && <Dialog title={`Delete ${delDlg}?`} onClose={() => setDelDlg(null)} footer={<><button className="btn" onClick={() => setDelDlg(null)}>Keep it</button><button className="btn-primary" onClick={() => deleteFile(delDlg)}>Delete</button></>}><p style={{ margin: 0 }}>The file and its contents are removed from this project. Save the project first if you may want it back.</p></Dialog>}
+    {saveDlg && <NameDialog d={{ title: 'Save this project', initial: name.replace(/\.py$/, ''), label: 'Project name', ok: 'Save', check: n => (n.trim() ? '' : 'Give the project a name.'), go: n => doSave(n.trim()) }} onClose={() => setSaveDlg(false)} />}
+    <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="announce">{announce}</div>
     <div hidden>{isMap(undefined)}</div></>)
   void diffVars; void eventTitle; void BY_ID
 
@@ -159,21 +232,28 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
     const items: [string, string, boolean?][] = [['code', 'Code'], ['flow', 'Flowchart'], ['explain', 'Explain'], ['vars', 'Variables'], ['data', 'Data'], ['memory', 'Memory'], ['map', 'Path'], ['timeline', 'Timeline'], ['out', 'Output', !!report]]
     const body = mtab === 'code' ? editor : mtab === 'out' ? <div className="p-2"><div className="seg mb-2"><button className={otab === 'out' ? 'on' : ''} onClick={() => setOtab('out')}>Console</button><button className={otab === 'err' ? 'on' : ''} onClick={() => setOtab('err')}>Error Inspector{report ? ' ●' : ''}</button></div>{outPanel}</div>
       : (mtab === 'explain' || mtab === 'vars' || mtab === 'stack' || mtab === 'timeline') ? <div className="p-2">{bpanel[mtab]}</div> : <div className={`h-full ${mtab === 'flow' ? '' : 'p-2'}`}>{rpanel[mtab as RTab]}</div>
-    return (<div className="wb mobile">{toolbar}{controls}{quizBar}{tabs(items, mtab, setMtab as never)}<div className="min-h-0 flex-1 overflow-auto">{body}</div>{modals}</div>)
+    return (<div className="wb mobile">{toolbar}{coach}{controls}{quizBar}{tabs('m', 'Workbench sections', items, mtab, setMtab as never)}{panelOf('m', mtab, 'min-h-0 flex-1 overflow-auto', body)}{modals}</div>)
   }
-  if (pres) return (<div className="wb pres">{toolbar}{controls}{quizBar}
+  if (pres) return (<div className="wb pres">{toolbar}{coach}{controls}{quizBar}
     <div className="grid min-h-0 flex-1 gap-2 p-2" style={{ gridTemplateColumns: '38% 1fr', gridTemplateRows: pp.map || pp.vars || pp.out ? '1fr auto' : '1fr' }}>
       <div className="panel min-h-0 overflow-hidden">{editor}</div><div className="panel min-h-0 overflow-hidden">{flow}</div>
       <div className="panel col-span-2 max-h-[34vh] overflow-auto p-3 text-lg">{x ? <><div className="mb-1 flex flex-wrap gap-2 text-sm">{(['vars', 'out', 'map'] as const).map(k => <label key={k} className="chk"><input type="checkbox" checked={pp[k]} onChange={e => setPp(p => ({ ...p, [k]: e.target.checked }))} /> {k === 'vars' ? 'Variables' : k === 'out' ? 'Output' : 'Path'}</label>)}</div><div className="grid gap-3" style={{ gridTemplateColumns: pp.vars || pp.out ? '1.4fr 1fr' : '1fr' }}><div className="pres-expl"><Explanation x={x} level={level} setLevel={setLevel} line={s!.line} /></div><div className="space-y-2 text-base">{pp.vars && s && <Variables s={s} prev={steps[c - 1]} />}{pp.out && <Console out={outText} upto={s?.out ?? 0} prevUpto={steps[c - 1]?.out ?? 0} ins={done?.ins ?? []} waiting={waiting} onSubmit={submit} supported={runner.inputSupported} />}{pp.map && d && gi && <ExecMap steps={steps} info={d.info} gi={gi} cur={c} d={d} onPick={go} />}</div></div></> : <p className="text-muted">Press Run, then use Next ▶ to step through the program.</p>}</div></div>{modals}</div>)
 
-  return (<div className="wb">{toolbar}{controls}{quizBar}{d && gi && <Scrubber steps={steps} info={d.info} gi={gi} cur={c} errAt={errStep} onPick={go} />}
+  return (<div className="wb">{toolbar}{coach}{controls}{quizBar}{d && gi && <Scrubber steps={steps} info={d.info} gi={gi} cur={c} errAt={errStep} onPick={go} />}
     <div className="flex min-h-0 flex-1 gap-0 p-2" style={{ ['--split' as string]: split + '%' }}>
       <div className="col" style={{ width: split + '%' }}><div className="panel min-h-0 flex-1"><h3 className="ph">Code Editor</h3><div className="min-h-0 flex-1">{editor}</div></div>
-        <div className="panel mt-2" style={{ height: 38 + '%' }}>{tabs([['out', 'Output Console'], ['err', 'Error Inspector', !!report]], otab, setOtab as never)}<div className="min-h-0 flex-1 overflow-auto p-2">{outPanel}</div></div></div>
+        <div className="panel mt-2" style={{ height: 38 + '%' }}>{tabs('out', 'Output', [['out', 'Output Console'], ['err', 'Error Inspector', !!report]], otab, setOtab as never)}{panelOf('out', otab, 'min-h-0 flex-1 overflow-auto p-2', outPanel)}</div></div>
       <Splitter onDrag={dx => setSplit(p => Math.min(70, Math.max(25, p + dx)))} />
-      <div className="col min-w-0 flex-1"><div className="panel" style={{ height: vsplit + '%' }}>{tabs([['flow', 'Flowchart'], ['map', 'Execution Map'], ['memory', 'Memory & Objects'], ['data', 'Data tables']], rtab, setRtab as never)}<div className={`min-h-0 flex-1 ${rtab === 'flow' ? '' : 'overflow-auto p-2'}`}>{rpanel[rtab]}</div></div>
-        <div className="panel mt-2 min-h-0 flex-1">{tabs([['explain', 'Explanation'], ['vars', 'Variables'], ['stack', 'Call Stack'], ['timeline', 'Execution Timeline']], btab, setBtab as never)}<div className="min-h-0 flex-1 overflow-auto p-2">{bpanel[btab]}</div></div></div></div>{modals}</div>)
+      <div className="col min-w-0 flex-1"><div className="panel" style={{ height: vsplit + '%' }}>{tabs('vis', 'Visualization', [['flow', 'Flowchart'], ['map', 'Execution Map'], ['memory', 'Memory & Objects'], ['data', 'Data tables']], rtab, setRtab as never)}{panelOf('vis', rtab, `min-h-0 flex-1 ${rtab === 'flow' ? '' : 'overflow-auto p-2'}`, rpanel[rtab])}</div>
+        <div className="panel mt-2 min-h-0 flex-1">{tabs('info', 'Explanation and state', [['explain', 'Explanation'], ['vars', 'Variables'], ['stack', 'Call Stack'], ['timeline', 'Execution Timeline']], btab, setBtab as never)}{panelOf('info', btab, 'min-h-0 flex-1 overflow-auto p-2', bpanel[btab])}</div></div></div>{modals}</div>)
   void setVsplit
+}
+function NameDialog({ d, onClose }: { d: { title: string; initial: string; label: string; ok: string; check: (n: string) => string; go: (n: string) => void }; onClose: () => void }) {
+  const [v, setV] = useState(d.initial), [touched, setTouched] = useState(false), err = d.check(v.trim()), shown = touched ? err : ''
+  const submit = () => { setTouched(true); if (!err) { d.go(v.trim()); onClose() } }
+  return (<Dialog title={d.title} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" onClick={submit}>{d.ok}</button></>}>
+    <form onSubmit={e => { e.preventDefault(); submit() }}><div className="field"><label htmlFor="nm">{d.label}</label>
+      <input id="nm" className="inp" value={v} onChange={e => { setV(e.target.value); setTouched(true) }} aria-invalid={!!shown} aria-describedby="nm-err" data-autofocus autoComplete="off" spellCheck={false} /><span id="nm-err" className="hint" role="alert" style={{ color: 'var(--bad)' }}>{shown}</span></div></form></Dialog>)
 }
 const Empty = ({ t }: { t: string }) => <div className="p-4 text-sm text-muted">{t}</div>
 function liveOut(done: Done | null, w: InputReq | null) { return done?.out ?? w?.out ?? '' }

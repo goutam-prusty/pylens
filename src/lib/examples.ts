@@ -324,6 +324,7 @@ for func in (median, median_fixed):
 ]
 import { DATA } from './examplesData'
 import { ML } from './examplesMl'
-export const EXAMPLES: Example[] = [...CORE, ...DATA, ...ML]
+import { LANG } from './examplesLang'
+export const EXAMPLES: Example[] = [...CORE, ...LANG, ...DATA, ...ML]
 export const BY_ID = new Map(EXAMPLES.map(e => [e.id, e]))
 export type { Example }

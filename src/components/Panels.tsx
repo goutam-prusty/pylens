@@ -121,12 +121,12 @@ export function ExecMap({ steps, info, gi, cur, d, onPick }: { steps: Step[]; in
 /* ---------- explanation ---------- */
 export function Explanation({ x, level, setLevel, line }: { x: Explained; level: Level; setLevel: (l: Level) => void; line: number }) {
   return (<div data-testid="explanation" className="expl">
-    <div className="mb-2 flex items-center justify-between gap-2"><div className="seg" role="radiogroup" aria-label="Explanation level">{(['beginner', 'student', 'teacher'] as Level[]).map(l => <button key={l} role="radio" aria-checked={level === l} onClick={() => setLevel(l)} className={level === l ? 'on' : ''}>{l[0].toUpperCase() + l.slice(1)}</button>)}</div><span className="mono text-xs text-muted">line {line}</span></div>
+    <div className="mb-2 flex items-center justify-between gap-2"><div className="seg" role="radiogroup" aria-label="Explanation level">{(['beginner', 'student', 'teacher'] as Level[]).map(l => <button key={l} role="radio" aria-checked={level === l} onClick={() => setLevel(l)} className={level === l ? 'on' : ''}>{({ beginner: 'Plain', student: 'Standard', teacher: 'Technical' } as Record<string, string>)[l]}</button>)}</div><span className="mono text-xs text-muted">line {line}</span></div>
     {x.happened.length > 0 && <section><h4>Just happened</h4>{x.happened.map((h, i) => <p key={i} dangerouslySetInnerHTML={{ __html: md(h) }} />)}</section>}
     <section><h4>About to happen</h4><p dangerouslySetInnerHTML={{ __html: md(x.now) }} /></section>
     <section><h4>Why is this line running?</h4><p className="text-muted">{x.why}</p></section>
     {x.concepts.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{x.concepts.map(c => <span key={c} className="chip">{c}</span>)}</div>}
-    {level === 'teacher' && x.teacher && <section className="teach"><h4>Teaching notes</h4><p><b>Key idea.</b> {x.teacher.key}</p><p><b>Common misconception.</b> {x.teacher.mistake}</p><p><b>Ask students.</b></p><ul>{x.teacher.ask.map(a => <li key={a}>{a}</li>)}</ul></section>}
+    {level === 'teacher' && x.teacher && <section className="teach"><h4>Notes</h4><p><b>Key idea.</b> {x.teacher.key}</p><p><b>Common misconception.</b> {x.teacher.mistake}</p><p><b>Questions to ask yourself.</b></p><ul>{x.teacher.ask.map(a => <li key={a}>{a}</li>)}</ul></section>}
   </div>)
 }
 /* escape first, then allow only `code` spans: program text can never inject HTML */
