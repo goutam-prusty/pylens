@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { checkMonacoAssets, recordMonaco } from './monaco_asset.mjs'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const BASE = process.env.BASE || 'http://localhost:3100', PYO = process.env.PYODIDE_DIR || path.join(ROOT, '.cache/pyodide'), MON = process.env.MONACO_DIR || path.join(ROOT, 'node_modules/monaco-editor'), SHOTS = process.env.SHOTS || path.join(ROOT, 'e2e-output')
+const diag = async pg => pg.evaluate(() => `url=${location.pathname} html.class="${document.documentElement.className}" dark.matches=${matchMedia('(prefers-color-scheme: dark)').matches} body=${(document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 240)}`).catch(e => 'diag failed: ' + e.message)
 const die = msg => { console.error('e2e: ' + msg); process.exit(1) }
 if (!fs.existsSync(path.join(PYO, 'pyodide.js'))) die(`no Pyodide distribution in ${PYO} (run "npm run setup:pyodide" or set PYODIDE_DIR)`)
 if (!fs.existsSync(path.join(MON, 'min/vs/loader.js'))) die(`no Monaco build in ${MON} (run "npm ci" or set MONACO_DIR)`)
@@ -26,7 +27,7 @@ const test = async (name, fn) => {
   const failed = results.some(r => r.t === name && !r.pass)
   // keep a picture of every page a failed test had open, then close them so tests stay independent
   for (const [i, ctx] of browser.contexts().entries()) {
-    if (failed) for (const pg of ctx.pages()) { const file = path.join(SHOTS, `fail-${name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60)}-${i}.png`); await pg.screenshot({ path: file }).then(() => console.log('   screenshot:', file), e => console.log('   no screenshot:', e.message.split('\n')[0])) }
+    if (failed) for (const pg of ctx.pages()) { console.log('   diag:', await diag(pg)); const file = path.join(SHOTS, `fail-${name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60)}-${i}.png`); await pg.screenshot({ path: file }).then(() => console.log('   screenshot:', file), e => console.log('   no screenshot:', e.message.split('\n')[0])) }
     await ctx.close()
   }
   console.log(`${failed ? '✗' : '✓'} ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`)
@@ -63,7 +64,7 @@ const has = (p, sel, ms = 8000) => p.waitForSelector(sel, { timeout: ms, state: 
 // the flowchart and editor repaint a moment after the step counter, so wait (up to ms) for the expected number of elements
 const count = (p, sel, n, ms = 8000) => p.waitForFunction(([s, n]) => document.querySelectorAll(s).length === n, [sel, n], { timeout: ms }).then(() => true, () => false)
 const textHas = (p, sel, re, ms = 8000) => p.waitForFunction(([s, r]) => new RegExp(r).test(document.querySelector(s)?.textContent ?? ''), [sel, re.source], { timeout: ms }).then(() => true, () => false)
-const setCode = (p, code) => p.evaluate(c => window.monaco.editor.getEditors()[0].getModel().setValue(c), code)
+const setCode = (p, code) => p.evaluate(c => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().setValue(c), code)
 
 await test('app loads, cross-origin isolated, navigator shows 3 profiles + All', async () => {
   const p = await newPage(); ok(await p.evaluate(() => crossOriginIsolated), 'crossOriginIsolated (needed for input())')
@@ -153,8 +154,8 @@ await test('runtime error: inspector explains TypeError, highlights line + node,
   const p = await newPage(); await openExample(p, 'py-mistake'); await runIt(p)
   const e = await p.textContent('[data-testid=errorinspector]'); ok(/TypeError/.test(e) && /Confirmed Python error/.test(e), 'confirmed TypeError shown'); ok(/line 3/.test(e), 'failing line 3'); ok(/str\(items\)/.test(e), 'suggested fix str(items) shown'); ok(/Nothing changes until you click/.test(e), 'never silent')
   ok(await has(p, '.fc-node.s-err'), 'failing flowchart node highlighted red'); ok(await has(p, '.scrub .sc-error'), 'error marked on the timeline strip'); ok(/Completed before the error/.test(e), 'completed / not completed sections')
-  const before = await p.evaluate(() => window.monaco.editor.getEditors()[0].getModel().getValue()); ok(/"Items: " \+ items/.test(before), 'code unchanged before clicking')
-  await p.click('[data-testid=apply-fix]'); const after = await p.evaluate(() => window.monaco.editor.getEditors()[0].getModel().getValue()); ok(/str\(items\)/.test(after), 'fix applied only after click'); await runIt(p); await p.click('.tabs >> text=Output Console'); ok(await textHas(p, '[data-testid=console]', /Items: 3/), 'program now runs after the fix')
+  const before = await p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue()); ok(/"Items: " \+ items/.test(before), 'code unchanged before clicking')
+  await p.click('[data-testid=apply-fix]'); const after = await p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue()); ok(/str\(items\)/.test(after), 'fix applied only after click'); await runIt(p); await p.click('.tabs >> text=Output Console'); ok(await textHas(p, '[data-testid=console]', /Items: 3/), 'program now runs after the fix')
   await p.screenshot({ path: SHOTS + '/03-error.png' }); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
@@ -173,7 +174,7 @@ await test('upload: valid .py, wrong type, empty, too large, binary; unsaved edi
   await p.waitForSelector('.monaco-editor', { timeout: 60000 }); await p.setInputFiles(inp, { name: 'mine.py', mimeType: 'text/x-python', buffer: Buffer.from('print("from file")\r\nx = 1\r\n') })
   ok(await toast(p, /Loaded mine\.py/), 'valid file loaded with confirmation'); ok(await textHas(p, '[data-testid=filename]', /mine\.py/), 'filename shown')
   await setCode(p, 'print("my edit")\n'); await p.waitForTimeout(300) /* let React render the edit before the next action, as a person would */; await p.setInputFiles(inp, { name: 'other.py', mimeType: 'text/x-python', buffer: Buffer.from('print(2)\n') }); ok(await has(p, '[data-testid=confirm-discard]'), 'confirmation before discarding edits')
-  ok((await p.evaluate(() => window.monaco.editor.getEditors()[0].getModel().getValue())).includes('my edit'), 'edits kept until confirmed'); await p.click('[data-testid=confirm-discard]'); ok(await textHas(p, '[data-testid=filename]', /other\.py/), 'loaded after confirming')
+  ok((await p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue())).includes('my edit'), 'edits kept until confirmed'); await p.click('[data-testid=confirm-discard]'); ok(await textHas(p, '[data-testid=filename]', /other\.py/), 'loaded after confirming')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
@@ -227,7 +228,7 @@ await test('every lab renders and responds (no errors)', async () => {
   ok(!p.errs.length, 'no page errors in labs: ' + p.errs.join(' | '))
 })
 
-const code = p => p.evaluate(() => window.monaco.editor.getEditors()[0].getModel().getValue())
+const code = p => p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue())
 const newProgram = async p => { await p.click('[data-testid=new-program]'); await p.waitForSelector('.monaco-editor', { timeout: 60000 }) }
 const resume = async p => { await p.click('[data-testid=resume-code]', { timeout: 5000 }); await p.waitForSelector('.monaco-editor', { timeout: 60000 }) }
 
@@ -419,7 +420,7 @@ await test('keyboard: Space and Enter press the focused control; shortcuts work 
   await setCode(p, 'abc'); await p.waitForTimeout(800); ok(await has(p, '.fc-node'), 'flowchart is showing')
   await p.click('.monaco-editor .view-line', { position: { x: 100, y: 8 } }); await p.keyboard.press('End')
   for (const k of ['Space', 'x', 'Space', 'y', 'Backspace', 'Enter', 'z']) await p.keyboard.press(k)
-  ok(await p.waitForFunction(() => window.monaco.editor.getEditors()[0].getModel().getValue() === 'abc x \nz', null, { timeout: 5000 }).then(() => true, () => false), 'Space, Backspace and Enter type in the editor: ' + JSON.stringify(await p.evaluate(() => window.monaco.editor.getEditors()[0].getModel().getValue()))); ok(await playing() === 0, 'and do not start playback')
+  ok(await p.waitForFunction(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue() === 'abc x \nz', null, { timeout: 5000 }).then(() => true, () => false), 'Space, Backspace and Enter type in the editor: ' + JSON.stringify(await p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue()))); ok(await playing() === 0, 'and do not start playback')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 

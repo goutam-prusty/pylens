@@ -17,13 +17,14 @@ console.log(`browser engine: ${BROWSER} ${browser.version()}`)
 
 const results = []; let current = ''
 export const ok = (cond, msg) => { results.push({ t: current, msg, pass: !!cond }); if (!cond) console.log('   ✗', current, '→', msg) }
+export const diag = async pg => pg.evaluate(() => `url=${location.pathname} html.class="${document.documentElement.className}" dark.matches=${matchMedia('(prefers-color-scheme: dark)').matches} body=${(document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 240)}`).catch(e => 'diag failed: ' + e.message)
 export async function test(name, fn) {
   if (process.env.ONLY && !new RegExp(process.env.ONLY, 'i').test(name)) return
   current = name; const t = Date.now()
   try { await fn() } catch (e) { ok(false, 'threw: ' + String(e.message).split('\n').slice(0, 6).join(' ⏎ ')) }
   const failed = results.some(r => r.t === name && !r.pass)
   for (const [i, ctx] of browser.contexts().entries()) {
-    if (failed) for (const pg of ctx.pages()) await pg.screenshot({ path: path.join(SHOTS, `fail-${name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60)}-${i}.png`) }).catch(() => {})
+    if (failed) for (const pg of ctx.pages()) console.log('   diag:', await diag(pg)), await pg.screenshot({ path: path.join(SHOTS, `fail-${name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60)}-${i}.png`) }).catch(() => {})
     await ctx.close()
   }
   console.log(`${failed ? '✗' : '✓'} ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`)
@@ -54,8 +55,8 @@ export function finish() {
 export const has = (p, sel, ms = 8000) => p.waitForSelector(sel, { timeout: ms, state: 'visible' }).then(() => true, () => false)
 export const textHas = async (p, sel, re) => re.test((await p.textContent(sel)) ?? '')
 export const editorReady = p => p.waitForSelector('.monaco-editor', { timeout: 90000 })
-export const setCode = (p, c) => p.evaluate(v => window.monaco.editor.getEditors()[0].getModel().setValue(v), c)
-export const getCode = p => p.evaluate(() => window.monaco.editor.getEditors()[0].getModel().getValue())
+export const setCode = (p, c) => p.evaluate(v => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().setValue(v), c)
+export const getCode = p => p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue())
 export const finished = (p, ms = 120000) => p.waitForFunction(() => /step \d+\/\d+$/.test(document.querySelector('[data-testid=stepcount]')?.textContent ?? ''), null, { timeout: ms })
 export const run = async p => { await p.click('[data-testid=run]'); await finished(p) }
 export const isMobileNav = async p => !(await p.locator('nav[aria-label=Primary]').first().isVisible())

@@ -11,11 +11,11 @@ async function audit(p, label) {
   const v = r.violations.map(x => `${x.id} (${x.impact}) ×${x.nodes.length}: ${x.nodes.slice(0, 2).map(n => n.target.join(' ')).join(' ; ')}`)
   ok(v.length === 0, `${label}: ${v.join(' || ')}`)
 }
-const PAGES = ['/', '/learn', '/learn/generators', '/learn/coverage', '/paths/python-from-zero', '/examples', '/examples/py-gen-basic', '/labs', '/reference', '/reference/err-nameerror', '/practice', '/practice/ex-greet', '/ecosystem', '/ecosystem/data-analysis', '/projects', '/about']
+const PAGES = ['/', '/learn', '/learn/advanced-language', '/learn/coverage', '/paths/python-from-zero', '/examples', '/examples/py-gen-basic', '/labs', '/reference', '/reference/err-nameerror', '/practice', '/practice/ex-greet', '/ecosystem', '/ecosystem/data-analysis', '/projects', '/about']
 for (const [theme, vpName, viewport] of [['light', 'desktop', { width: 1280, height: 800 }], ['dark', 'desktop', { width: 1280, height: 800 }], ['light', 'phone', { width: 390, height: 844 }], ['dark', 'phone', { width: 390, height: 844 }]]) {
   await test(`axe: content pages · ${theme} · ${vpName}`, async () => {
     const p = await newPage({ viewport, colorScheme: theme })
-    for (const u of PAGES) { await p.goto(BASE + u); await p.waitForLoadState('networkidle'); await audit(p, u) }
+    for (const u of PAGES) { await p.goto(BASE + u); await p.waitForSelector('h1', { timeout: 30000 }); await p.waitForTimeout(400); ok(!/could not be found/.test(await p.innerText('body')), `${u} exists`); await audit(p, u) }
   })
   await test(`axe: workbench, dialogs and palette · ${theme} · ${vpName}`, async () => {
     const p = await newPage({ viewport, colorScheme: theme, goto: '/workbench?example=py-gen-basic' }); await editorReady(p); await audit(p, 'workbench before run')

@@ -63,7 +63,7 @@ await test('journey 6 · keyboard only: skip link, search, tabs, menus, dialogs,
   const p = await newPage()
   await p.keyboard.press('Tab'); ok(await p.evaluate(() => document.activeElement?.className.includes('skip')), 'first Tab stop is the skip link'); await p.keyboard.press('Enter')
   await p.keyboard.press('Control+k'); ok(await has(p, '[role=combobox]'), 'Ctrl+K opens search'); await p.keyboard.type('generators'); await p.waitForTimeout(300); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter')
-  await p.waitForFunction(() => location.pathname !== '/'); ok(await p.evaluate(() => document.activeElement?.tagName === 'H1'), 'focus moves to the new page heading')
+  await p.waitForFunction(() => location.pathname !== '/'); await p.waitForFunction(() => document.activeElement?.tagName === 'H1', null, { timeout: 5000 }).catch(() => {}); ok(await p.evaluate(() => document.activeElement?.tagName === 'H1'), 'focus moves to the new page heading')
   await p.goto(new URL(p.url()).origin + '/'); await p.focus('[data-testid=open-settings]'); await p.keyboard.press('Enter'); ok(await has(p, '[role=dialog]'), 'settings opens from the keyboard')
   for (let i = 0; i < 12; i++) await p.keyboard.press('Tab'); ok(await p.evaluate(() => !!document.activeElement?.closest('[role=dialog]')), 'focus is trapped in the dialog'); await p.keyboard.press('Escape')
   ok(await p.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'open-settings'), 'Escape closes it and returns focus')
@@ -73,8 +73,8 @@ await test('journey 6 · keyboard only: skip link, search, tabs, menus, dialogs,
 
 await test('journey 7 · small screen: every major page fits, menu works, workbench is usable', async () => {
   const p = await newPage({ viewport: { width: 390, height: 844 } })
-  for (const u of ['/', '/learn', '/learn/generators', '/reference', '/reference/err-nameerror', '/practice', '/practice/ex-greet', '/ecosystem', '/ecosystem/data-analysis', '/examples', '/labs', '/about', '/projects', '/learn/coverage']) {
-    await p.goto(new URL(p.url()).origin + u); ok(!(await overflow(p)), `no horizontal overflow at 390px on ${u}`) }
+  for (const u of ['/', '/learn', '/learn/advanced-language', '/reference', '/reference/err-nameerror', '/practice', '/practice/ex-greet', '/ecosystem', '/ecosystem/data-analysis', '/examples', '/labs', '/about', '/projects', '/learn/coverage']) {
+    await p.goto(new URL(p.url()).origin + u); ok(!(await overflow(p)), `no horizontal overflow at 390px on ${u}`); ok(!/could not be found/.test(await p.innerText('body')), `${u} exists`) }
   await p.goto(new URL(p.url()).origin + '/'); await nav(p, 'Practice'); await p.waitForURL('**/practice'); ok(await textHas(p, 'h1', /Learn by doing/), 'mobile menu navigates')
   await p.goto(new URL(p.url()).origin + '/workbench?example=py-if'); await editorReady(p); await run(p); ok(!(await overflow(p)), 'no overflow in the workbench'); ok(await p.locator('.wb.mobile').count() === 1, 'single-column workbench')
 })

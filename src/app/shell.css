@@ -33,7 +33,7 @@ a:hover { text-decoration-thickness: 2px; }
 .icon-btn:hover { background: var(--hover); border-color: var(--line); }
 .menu-btn { display: none; }
 @media (max-width: 880px) {
-  .nav { display: none; } .menu-btn { display: inline-flex; width: auto; padding: 0 10px; gap: 6px; border-color: var(--line); } .search-btn { min-width: 0; width: 34px; padding: 0; justify-content: center; } .search-btn span, .search-btn kbd { display: none; }
+  .nav { display: none; } .menu-btn { display: inline-flex; width: auto; padding: 0 10px; gap: 6px; border-color: var(--line); } .search-btn { min-width: 0; width: 34px; padding: 0; justify-content: center; } .search-btn span + span, .search-btn kbd { display: none; }
   .brand { margin-right: 4px; }
 }
 .mnav { position: fixed; inset: 56px 0 0 0; z-index: 49; background: var(--bg); padding: 12px var(--gut) 40px; overflow: auto; }

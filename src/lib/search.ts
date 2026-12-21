@@ -8,7 +8,7 @@ import { META } from '@/labs/meta'
 
 export type Kind = 'Topic' | 'Reference' | 'Lesson' | 'Practice' | 'Ecosystem' | 'Lab' | 'Page'
 export interface Entry { kind: Kind; id: string; title: string; sub: string; href: string; words: string }
-const clip = (s: string, n = 110) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s)
+const clip = (s: string, n = 110) => { s = s.replace(/`/g, ''); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s }
 
 export const PAGES: Entry[] = [
   ['Learn', '/learn', 'Topics and learning paths', 'curriculum course lessons paths start beginner'], ['Workbench', '/workbench', 'Write, run and step through Python', 'editor ide playground run debug code'],

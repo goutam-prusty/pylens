@@ -7,7 +7,7 @@ import { useProgress } from './Actions'
 const KINDS = [['all', 'All'], ['exercise', 'Exercises'], ['challenge', 'Challenges'], ['debug', 'Debugging'], ['review', 'Code review'], ['project', 'Guided projects']] as const
 export default function PracticeList() {
   const [kind, setKind] = useState<string>('all'), [topic, setTopic] = useState('all'), done = useProgress().done
-  const items = useMemo(() => [...PROJECTS.map(p => ({ id: p.id, title: p.title, kind: 'project', level: p.level, topic: p.topic, text: p.summary })), ...EXERCISES.map(e => ({ id: e.id, title: e.title, kind: e.kind, level: e.level, topic: e.topic, text: e.prompt.split('\n')[0] }))]
+  const items = useMemo(() => [...PROJECTS.map(p => ({ id: p.id, title: p.title, kind: 'project', level: p.level, topic: p.topic, text: p.summary })), ...EXERCISES.map(e => ({ id: e.id, title: e.title, kind: e.kind, level: e.level, topic: e.topic, text: e.prompt.split('\n')[0].replace(/`/g, '') }))]
     .filter(i => (kind === 'all' || i.kind === kind) && (topic === 'all' || i.topic === topic)), [kind, topic])
   return (<div>
     <div className="filters"><div role="group" aria-label="Kind" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{KINDS.map(([k, l]) => <button key={k} className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}</div>
