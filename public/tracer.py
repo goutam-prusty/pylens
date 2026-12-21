@@ -527,7 +527,8 @@ def check_solution(user, check, inputs_json='[]'):
         exec(compile(check, '<check>', 'exec'), ns)
         return json.dumps(dict(passed=True, out=out.getvalue()[:2000]))
     except SyntaxError as e:
-        return json.dumps(dict(passed=False, stage='run', type=type(e).__name__, msg=safe_text(e.msg), line=e.lineno, out=out.getvalue()[:2000]))
+        other = e.filename and e.filename != '<user>'   # a syntax error in one of the project's other files
+        return json.dumps(dict(passed=False, stage='run', type=type(e).__name__, msg=safe_text(e.msg), line=None if other else e.lineno, out=out.getvalue()[:2000], **(dict(file=os.path.basename(e.filename), fileLine=e.lineno) if other else {})))
     except BaseException as e:
         line, tb = None, e.__traceback__
         while tb:

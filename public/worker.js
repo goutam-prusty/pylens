@@ -9,7 +9,7 @@ function boot() {
     post({ type: "status", msg: "Loading Python runtime (first run only)…" });
     ready = (async () => {
       const p = await loadPyodide();
-      p.runPython(await (await fetch("/tracer.py?v=10")).text());
+      p.runPython(await (await fetch("/tracer.py?v=11")).text());
       return p;
     })().catch((e) => { ready = null; throw e; });
   }
@@ -35,7 +35,7 @@ onmessage = async (e) => {
     if (m.cmd === "check") {
       const mods = JSON.parse((py.globals.set("USER_CODE", m.code + "\n" + m.check), py.runPython("imports_of(USER_CODE)")));
       if (mods.length) { post({ type: "status", msg: "Loading Python packages (" + mods.join(", ") + ")…" }); await py.loadPackagesFromImports(m.code + "\n" + m.check, { messageCallback: () => {}, errorCallback: () => {} }); py.runPython("preimport(USER_CODE)"); }
-      py.globals.set("CHK_USER", m.code); py.globals.set("CHK_CHECK", m.check); py.globals.set("CHK_INPUTS", JSON.stringify(m.inputs || []));
+      post({ type: "started" }); py.globals.set("CHK_USER", m.code); py.globals.set("CHK_CHECK", m.check); py.globals.set("CHK_INPUTS", JSON.stringify(m.inputs || []));
       post({ type: "checked", rid: m.rid, result: py.runPython("check_solution(CHK_USER, CHK_CHECK, CHK_INPUTS)") }); return;
     }
     if (m.cmd === "run") {

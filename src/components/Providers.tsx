@@ -3,7 +3,8 @@
  *  (with protection for unsaved edits), the search palette and the settings dialog. */
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { Dialog } from './ui'
+import { Dialog, RadioGroup } from './ui'
+import { listProjects } from '@/lib/library'
 import { DEFAULTS, loadSettings, resolveDark, saveSettings, type Settings } from '@/lib/settings'
 import { isDirty, type Loaded, type Session } from '@/lib/session'
 import { BY_ID } from '@/lib/examples'
@@ -31,7 +32,7 @@ export function makeLoaded(spec: OpenSpec, nonce: number): Loaded | null {
   if (spec.kind === 'exercise') { const x = EXERCISES.find(e => e.id === spec.id); return x ? { code: x.starter, name: 'solution.py', exercise: x, nonce } : null }
   if (spec.kind === 'project') { const p = PROJECTS.find(e => e.id === spec.id); if (!p) return null; const main = p.files.find(f => f.name === p.main)!; return { code: main.text, name: main.name, project: p, modules: p.files.filter(f => f !== main).map(f => ({ ...f })), nonce } }
   if (spec.kind === 'saved') { const p = getProject(spec.id); if (!p) return null; const main = p.files.find(f => f.name === p.main) ?? p.files[0]; return { code: main.text, name: main.name, modules: p.files.filter(f => f !== main), userFiles: p.data, savedId: p.id, nonce } }
-  const d = loadDraft(); return d ? { code: d.code, name: d.name, modules: d.modules, savedId: d.savedId, nonce } : null
+  const d = loadDraft(); return d ? { code: d.code, name: d.name, modules: d.modules, userFiles: d.data, savedId: d.savedId, restored: true, nonce } : null
 }
 
 export default function Providers({ children }: { children: ReactNode }) {
@@ -94,18 +95,18 @@ function Palette({ onClose }: { onClose: () => void }) {
 }
 
 function SettingsDialog({ onClose }: { onClose: () => void }) {
-  const { settings: s, setSettings } = useApp(), [cleared, setCleared] = useState('')
-  const Radio = <T extends string>({ name, value, opts, set }: { name: string; value: T; opts: [T, string][]; set: (v: T) => void }) => <div className="seg" role="radiogroup" aria-label={name}>{opts.map(([v, l]) => <button key={v} role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => set(v)}>{l}</button>)}</div>
+  const { settings: s, setSettings } = useApp(), [cleared, setCleared] = useState(''), [confirmClear, setConfirmClear] = useState(false), nProj = typeof window === 'undefined' ? 0 : listProjects().length
   const isolated = typeof self !== 'undefined' && self.crossOriginIsolated
   return (<Dialog title="Settings" onClose={onClose} testid="settings" footer={<button className="btn-primary" onClick={onClose}>Done</button>}>
-    <div className="field"><span className="lbl" id="s-theme">Theme</span><Radio name="Theme" value={s.theme} opts={[['system', 'Match system'], ['light', 'Light'], ['dark', 'Dark']]} set={v => setSettings({ theme: v })} /></div>
-    <div className="field"><span className="lbl">Explanation detail</span><Radio name="Explanation detail" value={s.level} opts={[['beginner', 'Plain'], ['student', 'Standard'], ['teacher', 'Technical']]} set={v => setSettings({ level: v })} /><span className="hint">How step-by-step explanations in the workbench are worded. Plain avoids jargon; Technical names the mechanism.</span></div>
+    <div className="field"><span className="lbl" id="s-theme">Theme</span><RadioGroup name="Theme" value={s.theme} opts={[['system', 'Match system'], ['light', 'Light'], ['dark', 'Dark']]} set={v => setSettings({ theme: v })} /></div>
+    <div className="field"><span className="lbl">Explanation detail</span><RadioGroup name="Explanation detail" value={s.level} opts={[['beginner', 'Plain'], ['student', 'Standard'], ['teacher', 'Technical']]} set={v => setSettings({ level: v })} /><span className="hint">How step-by-step explanations in the workbench are worded. Plain avoids jargon; Technical names the mechanism.</span></div>
     <div className="field"><label htmlFor="s-size">Editor text size: {s.editorSize}px</label><input id="s-size" type="range" min={11} max={28} value={s.editorSize} onChange={e => setSettings({ editorSize: +e.target.value })} /></div>
     <div className="field"><label className="chk" style={{ color: 'var(--ink)' }}><input type="checkbox" checked={s.text === 'large'} onChange={e => setSettings({ text: e.target.checked ? 'large' : 'normal' })} /> Larger interface text</label></div>
     <div className="field"><label className="chk" style={{ color: 'var(--ink)' }}><input type="checkbox" checked={s.motion === 'reduce'} onChange={e => setSettings({ motion: e.target.checked ? 'reduce' : 'system' })} /> Reduce motion <span className="hint">(PyLens already follows your system setting)</span></label></div>
     <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '8px 0 14px' }} />
     <div className="field"><span className="lbl">Stored in this browser</span><span className="hint">Settings, saved projects and an automatic draft of your current program. Nothing is uploaded.</span>
-      <div><button className="btn btn-danger" onClick={() => { try { for (const k of Object.keys(localStorage).filter(k => k.startsWith('pylens.'))) localStorage.removeItem(k) } catch { /* ignore */ } setCleared('Saved projects, draft and settings were cleared. Reload to see defaults.') }}>Clear saved data</button></div><div role="status" className="hint">{cleared}</div></div>
+      <div><button className="btn btn-danger" onClick={() => setConfirmClear(true)}>Clear saved data…</button></div><div role="status" className="hint">{cleared}</div></div>
     <div className="field"><span className="lbl">Runtime</span><span className="hint">Python 3.12 (Pyodide 0.26) running in a Web Worker in your browser. {isolated ? 'Cross-origin isolation is on, so input() can pause the program.' : 'Cross-origin isolation is OFF in this browser context, so input() is unavailable.'}</span></div>
+  {confirmClear && <Dialog title="Clear everything stored in this browser?" onClose={() => setConfirmClear(false)} footer={<><button className="btn" onClick={() => setConfirmClear(false)}>Keep my data</button><button className="btn-primary" data-testid="confirm-clear" onClick={() => { try { for (const k of Object.keys(localStorage).filter(k => k.startsWith('pylens.'))) localStorage.removeItem(k) } catch { /* ignore */ } setConfirmClear(false); setCleared('Saved projects, draft and settings were cleared. Reload to see defaults.') }}>Delete everything</button></>}><p style={{ margin: 0 }}>This deletes your settings, the autosaved draft and <b>{nProj} saved project{nProj === 1 ? '' : 's'}</b>. It cannot be undone. Download projects you want to keep from Saved work first.</p></Dialog>}
   </Dialog>)
 }

@@ -52,7 +52,7 @@ export class Runner {
   /** Make the worker's in-browser file system hold exactly these data files (never uploaded anywhere). */
   files(files: { name: string; text: string }[]): Promise<boolean> { return this.call<boolean>({ cmd: 'files', files }) }
   /** Run the learner's program and an exercise's assertions (no tracing). Stopped after the time limit like any run. */
-  check(code: string, check: string, inputs: string[]): Promise<CheckResult> { if (this.busy) this.stop(new Error('cancelled')); this.arm(); return this.call<CheckResult>({ cmd: 'check', code, check, inputs }) }
+  check(code: string, check: string, inputs: string[]): Promise<CheckResult> { if (this.busy) this.stop(new Error('cancelled')); /* the worker posts 'started' once Python and packages are loaded; the time limit starts then */ return this.call<CheckResult>({ cmd: 'check', code, check, inputs }) }
   run(code: string, h: RunHandlers): Promise<Done> {
     if (this.busy) this.stop(new Error('cancelled'))
     return new Promise<Done>((resolve, reject) => {

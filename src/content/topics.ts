@@ -29,7 +29,7 @@ export const TOPICS: Topic[] = [
     limits: 'Files live in an in-browser file system for the current tab. Upload data files in the workbench; nothing is stored on a server.' },
   { id: 'testing', group: 'engineering', title: 'Testing and software engineering', summary: 'Assertions, unit tests, type hints, logging and reviewing code you did not write.',
     lessons: L('py-typehints', 'py-tests-logging', 'py-unittest', 'py-ai-review'), reference: ['lib-unittest', 'type-hints', 'err-assertionerror'], practice: ['ex-slugify-tests', 'proj-text-stats'],
-    limits: 'unittest and doctest run here; pytest is not part of the runtime.' },
+    limits: 'unittest and doctest run here; pytest runs here only through pytest.main() on files you create; its command line and plugins are not available.' },
   { id: 'concurrency-performance', group: 'engineering', title: 'Concurrency, async and performance', summary: 'How Python schedules work, what async/await really does, and how to measure speed honestly.',
     lessons: L('py-coroutines', 'py-asyncio-run', 'py-threads', 'py-perf', 'py-memo'), reference: ['gil-concurrency', 'async-await', 'lib-asyncio', 'big-o'], practice: ['ex-review-duplicates', 'ex-memo-fib'],
     limits: 'Threads cannot start and asyncio.run() is refused in the browser runtime. The lessons show the failures, then teach coroutines with a hand-written scheduler. Run real concurrent programs on your own machine.' },

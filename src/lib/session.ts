@@ -12,4 +12,4 @@ export const sameFiles = (a: SFile[], b: SFile[]) => a.length === b.length && a.
 export const isDirty = (s: { code: string; base: string; modules?: SFile[]; baseModules?: SFile[] } | null) => !!s && (s.code !== s.base || !sameFiles(s.modules ?? [], s.baseModules ?? []))
 
 /** What the workbench should open. `nonce` makes each request distinct, so reopening the same program starts it afresh. */
-export interface Loaded { code: string; name: string; example?: Example; nonce: number; modules?: SFile[]; exercise?: Exercise; project?: Project; savedId?: string; userFiles?: SFile[] }
+export interface Loaded { code: string; name: string; example?: Example; nonce: number; modules?: SFile[]; exercise?: Exercise; project?: Project; savedId?: string; userFiles?: SFile[]; restored?: boolean /* opened from an autosaved draft: it counts as unsaved */ }

@@ -290,7 +290,7 @@ for (const [label, edit] of [['emptied', ''], ['whitespace-only', '  \n\t\n']]) 
   const original = await code(p); ok(original.trim().length > 0, 'program has code to start with'); await setCode(p, edit)
   ok(await textHas(p, '[data-testid=filename]', /edited/, 3000), 'marked as edited')
   const warns = () => p.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
-  ok(await warns(), 'reload/close warns')
+  await p.waitForFunction(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })), null, { timeout: 3000 }).catch(() => {}) /* passive effects register the handler a tick after the render */; ok(await warns(), 'reload/close warns')
   await goHome(p); await p.click('[data-testid=new-program]'); const asked = await has(p, '[data-testid=confirm-discard]', 3000); ok(asked, 'discard confirmation appears')
   if (!asked) return
   await p.click('text=Keep editing', { timeout: 5000 }); await resume(p); ok((await code(p)) === edit, 'the deletion was not lost: ' + JSON.stringify(await code(p)))

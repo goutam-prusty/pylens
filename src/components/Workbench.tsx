@@ -25,17 +25,17 @@ import Flowchart from './Flowchart'
 const CodeEditor = dynamic(() => import('./CodeEditor'), { ssr: false, loading: () => <div className="p-4 text-muted">Loading editor…</div> })
 export type { Loaded }
 type RTab = 'flow' | 'map' | 'memory' | 'data'; type BTab = 'explain' | 'vars' | 'stack' | 'timeline'
-const RESERVED = new Set('random json math os sys re csv time datetime collections itertools functools string typing pandas numpy scipy sklearn matplotlib unittest test io copy statistics logging pathlib dataclasses enum abc array heapq bisect queue types operator textwrap shutil subprocess threading asyncio sqlite3 decimal fractions secrets hashlib base64 struct pickle glob tempfile traceback warnings inspect dis gc weakref contextlib tkinter turtle'.split(' '))
+const RESERVED = new Set('random json math os sys re csv time datetime collections itertools functools string typing pandas numpy scipy sklearn matplotlib unittest test io copy statistics logging pathlib dataclasses enum abc array heapq bisect queue types operator textwrap shutil subprocess threading asyncio sqlite3 decimal fractions secrets hashlib base64 struct pickle glob tempfile traceback warnings inspect dis gc weakref contextlib tkinter turtle js pyodide micropip numbers calendar html uuid platform locale token keyword ast importlib codecs ssl http urllib email xml zipfile tarfile gzip csv signal select errno site builtins requests seaborn PIL yaml bs4 sympy statsmodels plotly networkx'.split(' '))
 export const DATASETS = ['orders.csv', 'employees.csv', 'departments.csv', 'customers.csv', 'housing.csv', 'monthly_sales.csv', 'docs.json', 'api_response.json']
 
 export default function Workbench({ loaded, session, dark, pres, setPres, level, setLevel, editorSize }: { loaded: Loaded; session: MutableRefObject<Session | null>; dark: boolean; pres: boolean; setPres: (b: boolean) => void; level: Level; setLevel: (l: Level) => void; editorSize: number }) {
   const router = useRouter(), app = useApp()
   /* returning to the same program restores it; a newly chosen program starts from what was loaded */
   const [kept] = useState(() => (session.current?.nonce === loaded.nonce ? session.current : null))
-  const start: Pick<Session, 'code' | 'base' | 'name' | 'ex' | 'modules' | 'baseModules' | 'active' | 'exercise' | 'project' | 'savedId'> = kept ?? { code: loaded.code, base: loaded.code, name: loaded.name, ex: loaded.example, modules: loaded.modules ?? [], baseModules: loaded.modules ?? [], active: loaded.name, exercise: loaded.exercise, project: loaded.project, savedId: loaded.savedId }
+  const start: Pick<Session, 'code' | 'base' | 'name' | 'ex' | 'modules' | 'baseModules' | 'active' | 'exercise' | 'project' | 'savedId'> = kept ?? { code: loaded.code, base: loaded.restored ? STARTER : loaded.code, name: loaded.name, ex: loaded.example, modules: loaded.modules ?? [], baseModules: loaded.restored ? [] : loaded.modules ?? [], active: loaded.name, exercise: loaded.exercise, project: loaded.project, savedId: loaded.savedId }
   const [code, setCode] = useState(start.code), [base, setBase] = useState(start.base), [name, setName] = useState(start.name), [ex, setEx] = useState<Example | undefined>(start.ex)
   const [modules, setModules] = useState<SFile[]>(start.modules), [baseModules, setBaseModules] = useState<SFile[]>(start.baseModules), [active, setActive] = useState(start.active), [savedId, setSavedId] = useState(start.savedId)
-  const exercise = start.exercise, project = start.project
+  const [exercise, setExercise] = useState(start.exercise), [project, setProject] = useState(start.project)
   const [nameDlg, setNameDlg] = useState<null | { title: string; initial: string; label: string; ok: string; check: (n: string) => string; go: (n: string) => void }>(null), [saveDlg, setSaveDlg] = useState(false), [delDlg, setDelDlg] = useState<string | null>(null)
   const [chk, setChk] = useState<null | CheckResult>(null), [checking, setChecking] = useState(false), [hints, setHints] = useState(0), [showSol, setShowSol] = useState(false), [tries, setTries] = useState(0)
   const [an, setAn] = useState<Analysis | null>(null), [steps, setSteps] = useState<Step[]>([]), [done, setDone] = useState<Done | null>(null), [status, setStatus] = useState(''), [waiting, setWaiting] = useState<InputReq | null>(null)
@@ -54,7 +54,7 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   useEffect(() => { session.current = { nonce: loaded.nonce, code, base, name, ex, undo, userFiles, modules, baseModules, active, exercise, project, savedId } }, [session, loaded.nonce, code, base, name, ex, undo, userFiles, modules, baseModules, active, exercise, project, savedId])
   useEffect(() => { if (active !== name && !modules.some(f => f.name === active)) setActive(name) }, [active, name, modules])
   /* an automatic draft, so a refresh or a crashed tab never loses work */
-  useEffect(() => { if (!isDirty({ code, base, modules, baseModules }) && !savedId) return; const t = setTimeout(() => saveDraft({ name, code, modules, active, updated: Date.now(), savedId }), 800); return () => clearTimeout(t) }, [code, base, modules, baseModules, name, active, savedId])
+  useEffect(() => { if (!isDirty({ code, base, modules, baseModules }) && !savedId) return; const d = { name, code, modules, active, updated: Date.now(), savedId, data: userFiles }; const t = setTimeout(() => saveDraft(d), 800); return () => { clearTimeout(t); saveDraft(d) } /* flush on change and on leaving, so the last edit is never lost */ }, [code, base, modules, baseModules, name, active, savedId, userFiles])
   useEffect(() => () => { if (runner.isBusy) runner.stop() }, [])  // a run left behind would block analysis on return
   /* static analysis (flowchart + syntax + lint) whenever the code changes */
   useEffect(() => { if (running) return; const t = setTimeout(() => { runner.analyze(code).then(setAn).catch(() => {}) }, 350); return () => clearTimeout(t) }, [code, running])
@@ -101,7 +101,7 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   /* program loading, with protection for unsaved edits */
   const dirty = isDirty({ code, base, modules, baseModules })
   const guard = (fn: () => void) => (dirty ? setConfirm(() => fn) : fn())
-  const loadText = (text: string, nm: string, e?: Example) => { setCode(text); setBase(text); setName(nm); setEx(e); setModules([]); setBaseModules([]); setActive(nm); setSavedId(undefined); setEkey(k => k + 1); reset(); setMsg(`Loaded ${nm} (${text.split('\n').length} lines)`); setMtab('code') }
+  const loadText = (text: string, nm: string, e?: Example) => { setCode(text); setBase(text); setName(nm); setEx(e); setModules([]); setBaseModules([]); setActive(nm); setSavedId(undefined); setExercise(undefined); setProject(undefined); setUndo(null); setChk(null); setEkey(k => k + 1); reset(); setMsg(`Loaded ${nm} (${text.split('\n').length} lines)`); setMtab('code') }
   async function pickFile(f: File | undefined) { if (!f) return; const r = await readLocal(f, 'py'); if (!r.ok) return setMsg(r.msg); guard(() => loadText(r.text, r.name)) }
   async function pickData(fl: FileList | null) { if (!fl) return; for (const f of Array.from(fl)) { const r = await readLocal(f, 'data'); if (!r.ok) { setMsg(r.msg); continue } const nm = safeName(r.name); setUserFiles(p => [...p.filter(q => q.name !== nm), { name: nm, text: r.text }]); setMsg(`Dataset ${nm} is ready: open it with the file name "${nm}". It stays in your browser.`) } }
   /* a run in progress (for example paused at input()) could still open the file, so it is stopped */
@@ -119,7 +119,7 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   const askAdd = () => setNameDlg({ title: 'Add a Python file', initial: 'helpers.py', label: 'File name', ok: 'Add file', check: n => checkName(n), go: n => { setModules(ms => [...ms, { name: n, text: `# ${n}\n` }]); setActive(n); reset(); setMsg(`Added ${n}. Import it from your program with: import ${n.slice(0, -3)}`) } })
   const askRename = () => setNameDlg({ title: `Rename ${active}`, initial: active, label: 'New name', ok: 'Rename', check: n => checkName(n, active), go: n => { const old = active; if (old === name) setName(n); else setModules(ms => ms.map(f => (f.name === old ? { ...f, name: n } : f))); setActive(n); setEkey(k => k + 1); reset() } })
   const deleteFile = (n: string) => { setModules(ms => ms.filter(f => f.name !== n)); if (active === n) setActive(name); setDelDlg(null); setEkey(k => k + 1); reset(); setMsg(`Deleted ${n}.`) }
-  const makeRunFile = (n: string) => { const m = modules.find(f => f.name === n); if (!m) return; const old = { name, text: code }, swapped = modules.map(f => (f.name === n ? old : f)); setModules(swapped); setBaseModules(swapped); setName(m.name); setCode(m.text); setBase(m.text); setActive(m.name); setEkey(k => k + 1); reset(); setMsg(`${m.name} is now the file that runs.`) }
+  const makeRunFile = (n: string) => { const m = modules.find(f => f.name === n); if (!m) return; const old = { name, text: code }, swapped = modules.map(f => (f.name === n ? old : f)), oldBase = { name, text: base }, newBase = baseModules.find(f => f.name === n)?.text ?? m.text; setModules(swapped); setBaseModules(baseModules.some(f => f.name === n) ? baseModules.map(f => (f.name === n ? oldBase : f)) : [...baseModules, oldBase]); setName(m.name); setCode(m.text); setBase(newBase); setActive(m.name); setEkey(k => k + 1); reset(); setMsg(`${m.name} is now the file that runs.`) }
   const download = () => { const text = onMain ? code : modules.find(f => f.name === active)?.text ?? '', a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/x-python' })); a.download = active; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
   const doSave = (projName: string) => { const id = savedId ?? newId(), r = saveProject({ id, name: projName, updated: 0, main: name, files: [{ name, text: code }, ...modules], data: userFiles }); if (!r.ok) { setMsg(r.msg); return }
     setSavedId(id); setBase(code); setBaseModules(modules); setSaveDlg(false); setMsg(`Saved “${projName}” in this browser. Find it under Saved work.`) }
@@ -128,7 +128,7 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   /* ---- practice: check the learner's code against the exercise's tests ---- */
   async function runCheck() {
     if (!exercise) return; setChecking(true); setChk(null); setTries(t => t + 1)
-    try { const r = await runner.check(code, exercise.check, exercise.inputs ?? []); setChk(r); if (r.passed) { mark('done', exercise.id); setMsg('All checks passed.') } }
+    try { await ensureFiles(); const r = await runner.check(code, exercise.check, exercise.inputs ?? []); setChk(r); if (r.passed) { mark('done', exercise.id); setMsg('All checks passed.') } }
     catch (e) { setChk({ passed: false, stage: 'run', kind: 'error', type: 'Runtime stopped', msg: (e as Error).message, line: null, out: '' }) }
     finally { setChecking(false) }
   }
@@ -176,9 +176,9 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
 
   const controls = (<div className="controls" data-testid="controls">
     <button className="btn-primary" onClick={run} disabled={running && !waiting && false} data-testid="run"><span aria-hidden="true">{running ? '↻' : '▶'}</span> {running ? 'Restart' : 'Run'}</button>
-    <button className="btn" onClick={() => go(0)} disabled={!steps.length} aria-label="First step"><span aria-hidden="true">⏮</span></button><button className="btn" onClick={() => go(cur - 1)} disabled={c <= 0} aria-label="Previous step" data-testid="prev">◀ Back</button>
+    <button className="btn" onClick={() => go(0)} disabled={!steps.length} aria-label="First step"><span aria-hidden="true">⏮</span></button><button className="btn" onClick={() => go(cur - 1)} disabled={c <= 0} data-testid="prev"><span aria-hidden="true">◀ </span>Back</button>
     <button className="btn" onClick={() => setPlay(p => !p)} disabled={!steps.length} aria-label={play ? 'Pause' : 'Play'} data-testid="play">{play ? '⏸ Pause' : '⏵ Play'}</button>
-    <button className="btn" onClick={() => go(cur + 1)} disabled={nextDisabled} aria-label="Next step" data-testid="next">Next ▶</button><button className="btn" onClick={() => go(last)} disabled={!steps.length} aria-label="Last step"><span aria-hidden="true">⏭</span></button>
+    <button className="btn" onClick={() => go(cur + 1)} disabled={nextDisabled} data-testid="next">Next <span aria-hidden="true">▶</span></button><button className="btn" onClick={() => go(last)} disabled={!steps.length} aria-label="Last step"><span aria-hidden="true">⏭</span></button>
     <input type="range" min={0} max={Math.max(0, last)} value={c} onChange={e => go(+e.target.value)} disabled={!steps.length} aria-label="Step position" className="flex-1" style={{ minWidth: 80 }} />
     <span className="mono text-xs text-muted" data-testid="stepcount">{steps.length ? `step ${c + 1}/${steps.length}${running ? '+' : ''}` : '—'}</span>
     <select value={speed} onChange={e => setSpeed(+e.target.value)} aria-label="Playback speed" className="sel"><option value={1600}>slow</option><option value={900}>normal</option><option value={350}>fast</option></select>
@@ -208,7 +208,7 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
       {!chk?.passed && tries < 2 && <span className="small muted">The solution unlocks after two attempts.</span>}</div>
     {hints > 0 && <ol style={{ margin: '4px 0', paddingLeft: '1.3em' }} data-testid="hints">{exercise.hints.slice(0, hints).map((h, i) => <li key={i}>{h}</li>)}</ol>}
     <div role="status" aria-live="polite" data-testid="check-result">{chk && (chk.passed ? <p className="ok"><b>✓ All checks passed.</b> {exercise.explanation}</p>
-      : chk.stage === 'run' ? <p className="bad"><b>Your program stopped with {chk.type}</b>{chk.line ? ` on line ${chk.line}` : ''}: {chk.msg}. Press Run to step through it and see where it went wrong.</p>
+      : chk.stage === 'run' ? <p className="bad"><b>Your program stopped with {chk.type}</b>{chk.file ? ` in ${chk.file}, line ${chk.fileLine}` : chk.line ? ` on line ${chk.line}` : ''}: {chk.msg}. Press Run to step through it and see where it went wrong.</p>
       : chk.kind === 'assert' ? <p className="bad"><b>Not yet.</b> {chk.msg}</p> : <p className="bad"><b>The check could not run your code</b> ({chk.type}: {chk.msg}).</p>)}</div>
     {showSol && <><CodeBlock code={exercise.solution} title="a worked solution" lines label="A worked solution" /><p>{exercise.explanation}</p></>}</section>)
     : project ? (<details className="coach" data-testid="project-steps"><summary><b>{project.title}</b>: {project.steps.length} things to try</summary><ol style={{ paddingLeft: '1.3em' }}>{project.steps.map((st, i) => <li key={i}><b>{st.title}.</b> {st.text}</li>)}</ol></details>) : null

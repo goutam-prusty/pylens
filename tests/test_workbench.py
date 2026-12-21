@@ -47,6 +47,11 @@ class MultiFile(unittest.TestCase):
         err = res['error']; self.assertEqual(err['type'], 'ValueError'); self.assertEqual(err['line'], 2)
         self.assertEqual((err['file'], err['fileLine'], err['fileFunc']), ('helper.py', 2, 'boom'))
 
+    def test_check_reports_syntax_error_in_another_file_with_that_file(self):
+        pathlib.Path('helper.py').write_text('def f(:\n')
+        r = chk('import helper\n', 'pass')
+        self.assertEqual((r['type'], r['file'], r['fileLine']), ('SyntaxError', 'helper.py', 1)); self.assertIsNone(r['line'])
+
     def test_purge_makes_edited_modules_take_effect(self):
         pathlib.Path('helper.py').write_text('V = 1\n'); res, _, m = run('import helper\nprint(helper.V)\n')
         pathlib.Path('helper.py').write_text('V = 2\n'); m.purge_modules(json.dumps(['helper.py']))

@@ -1,4 +1,5 @@
 'use client'
+import { RadioGroup } from './ui'
 import { useEffect, useRef, useState } from 'react'
 import type { Enc, Level, LintItem, PyError, Step } from '@/lib/types'
 import type { GraphIndex } from '@/lib/graph'
@@ -121,7 +122,7 @@ export function ExecMap({ steps, info, gi, cur, d, onPick }: { steps: Step[]; in
 /* ---------- explanation ---------- */
 export function Explanation({ x, level, setLevel, line }: { x: Explained; level: Level; setLevel: (l: Level) => void; line: number }) {
   return (<div data-testid="explanation" className="expl">
-    <div className="mb-2 flex items-center justify-between gap-2"><div className="seg" role="radiogroup" aria-label="Explanation level">{(['beginner', 'student', 'teacher'] as Level[]).map(l => <button key={l} role="radio" aria-checked={level === l} onClick={() => setLevel(l)} className={level === l ? 'on' : ''}>{({ beginner: 'Plain', student: 'Standard', teacher: 'Technical' } as Record<string, string>)[l]}</button>)}</div><span className="mono text-xs text-muted">line {line}</span></div>
+    <div className="mb-2 flex items-center justify-between gap-2"><RadioGroup name="Explanation level" value={level} set={setLevel} opts={[['beginner', 'Plain'], ['student', 'Standard'], ['teacher', 'Technical']]} /><span className="mono text-xs text-muted">line {line}</span></div>
     {x.happened.length > 0 && <section><h4>Just happened</h4>{x.happened.map((h, i) => <p key={i} dangerouslySetInnerHTML={{ __html: md(h) }} />)}</section>}
     <section><h4>About to happen</h4><p dangerouslySetInnerHTML={{ __html: md(x.now) }} /></section>
     <section><h4>Why is this line running?</h4><p className="text-muted">{x.why}</p></section>

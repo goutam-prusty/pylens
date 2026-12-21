@@ -121,4 +121,12 @@ await test('search finds topics, reference, errors and packages', async () => {
   const p = await newPage(); for (const [q, href] of [['decorators', /learn|examples|reference/], ['ZeroDivisionError', /reference/], ['pandas', /ecosystem|examples/]]) { for (let t = 0; t < 8 && !(await p.locator('[role=combobox]').count()); t++) { await p.keyboard.press('Control+k'); await p.waitForTimeout(400) } await p.keyboard.type(q); await p.waitForSelector('[role=option]', { timeout: 10000 }).catch(() => {}); ok(await p.locator('[role=option]').count() > 0, `results for ${q}`); await p.keyboard.press('Enter'); await p.waitForFunction(() => location.pathname !== '/'); ok(href.test(new URL(p.url()).pathname), `${q} → ${new URL(p.url()).pathname}`); await p.goto(new URL(p.url()).origin + '/') }
 })
 
+await test('review fixes: clear-data asks first, presentation mode cannot trap navigation, make-run-file keeps edits protected', async () => {
+  const p = await newPage(); await newBlank(p); await setCode(p, 'x = 1\n'); await p.click('[data-testid=save]'); await p.fill('#nm', 'Keep me'); await p.click('[role=dialog] >> text=Save >> nth=-1'); await has(p, '[data-testid=toast]')
+  await p.click('[data-testid=open-settings]'); await p.click('text=Clear saved data'); ok(await has(p, '[data-testid=confirm-clear]'), 'a confirmation lists what will be deleted'); ok(await textHas(p, '[role=dialog] >> nth=-1', /1 saved project/), 'it says how many projects')
+  await p.click('text=Keep my data'); await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok(await p.evaluate(() => !!localStorage.getItem('pylens.projects.v1')), 'nothing was deleted')
+  await p.click('[data-testid=present]'); ok(!(await p.locator('header.hdr').count()), 'header hidden in presentation mode'); await p.keyboard.press('Escape')
+  await p.click('[data-testid=add-file]'); await p.fill('#nm', 'm2.py'); await p.click('[role=dialog] >> text=Add file'); await p.click('[data-testid=file-menu]'); await p.click('[role=menuitem]:has-text("file that runs")'); ok(await textHas(p, '[data-testid=filename]', /edited/), 'swapping the run file leaves the project marked as edited')
+})
+
 await finish()

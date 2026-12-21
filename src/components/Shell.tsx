@@ -14,8 +14,9 @@ const active = (path: string, href: string) => path === href || path.startsWith(
 const Mark = () => <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7.5" fill="none" stroke="currentColor" strokeWidth="2.2" /><path d="M16.5 16.5 23 23" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /><path d="M7 11h8M11 7v8" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" /></svg>
 
 export default function Shell({ children }: { children: ReactNode }) {
-  const path = usePathname(), { dark, toggleTheme, setPalette, setSettingsOpen, pres, session } = useApp(), [menu, setMenu] = useState(false), main = useRef<HTMLElement>(null)
+  const path = usePathname(), { dark, toggleTheme, setPalette, setSettingsOpen, pres, setPres, session } = useApp(), [menu, setMenu] = useState(false), main = useRef<HTMLElement>(null)
   const bench = path === '/workbench', first = useRef(true)
+  useEffect(() => { if (!bench && pres) setPres(false) }, [bench, pres, setPres]) // presentation mode only exists on the workbench
   useEffect(() => { setMenu(false); if (first.current) { first.current = false; return } /* move focus to the new page so keyboard and screen-reader users start at its top */ const h = main.current?.querySelector<HTMLElement>('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: false }) } else main.current?.focus() }, [path])
   useEffect(() => { const f = (e: BeforeUnloadEvent) => { if (isDirty(session.current)) { e.preventDefault(); e.returnValue = '' } }; window.addEventListener('beforeunload', f); return () => window.removeEventListener('beforeunload', f) }, [session])
   useEffect(() => { if (!menu) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false) }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [menu])

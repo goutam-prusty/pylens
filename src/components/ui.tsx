@@ -9,16 +9,18 @@ import type { Support, PkgStatus } from '@/content/types'
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
 
 /** Modal dialog: labelled, focus moves in, Tab is trapped, Escape closes, focus returns to the opener, the page behind is inert. */
+let openDialogs = 0, savedOverflow = ''
 export function Dialog({ title, onClose, children, footer, wide, className = '', initialFocus, testid }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; className?: string; initialFocus?: string; testid?: string }) {
   const ref = useRef<HTMLDivElement>(null), id = useId(), opener = useRef<Element | null>(null), close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
     opener.current = document.activeElement
     const root = document.getElementById('app-root'); root?.setAttribute('inert', ''); root?.setAttribute('aria-hidden', 'true')
-    const prev = document.body.style.overflow; document.body.style.overflow = 'hidden'
+    if (openDialogs++ === 0) savedOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const el = ref.current!, first = (initialFocus && el.querySelector<HTMLElement>(initialFocus)) || el.querySelector<HTMLElement>('[data-autofocus]') || el.querySelector<HTMLElement>(FOCUSABLE)
     ;(first ?? el).focus()
-    return () => { root?.removeAttribute('inert'); root?.removeAttribute('aria-hidden'); document.body.style.overflow = prev; const o = opener.current as HTMLElement | null; if (o && document.contains(o)) o.focus() }
+    return () => { if (--openDialogs === 0) { root?.removeAttribute('inert'); root?.removeAttribute('aria-hidden'); document.body.style.overflow = savedOverflow } const o = opener.current as HTMLElement | null; if (o && document.contains(o)) o.focus() }
   }, [initialFocus])
   function key(e: KeyboardEvent) {
     if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close.current(); return }
@@ -48,7 +50,7 @@ export function Menu({ label, children, align = 'right', className = 'btn', test
     else if (e.key === 'Home') { e.preventDefault(); items[0]?.focus() } else if (e.key === 'End') { e.preventDefault(); items.at(-1)?.focus() } else if (e.key === 'Tab') setOpen(false)
   }
   return (<div className="menu" ref={box}><button ref={btn} className={className} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(o => !o)} data-testid={testid}>{label}<span aria-hidden="true">▾</span></button>
-    {open && <div id={id} ref={pop} role="menu" className={`menu-pop ${align === 'left' ? 'left' : ''}`} onKeyDown={key} onClick={() => setOpen(false)}>{children}</div>}</div>)
+    {open && <div id={id} ref={pop} role="menu" className={`menu-pop ${align === 'left' ? 'left' : ''}`} onKeyDown={key} onClick={() => { btn.current?.focus(); setOpen(false) }}>{children}</div>}</div>)
 }
 export const MenuItem = ({ children, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button role="menuitem" tabIndex={-1} {...p}>{children}</button>
 
@@ -98,4 +100,15 @@ export const Live = ({ children }: { children: ReactNode }) => <div className="s
 
 export function PageHead({ eyebrow, title, lede, children }: { eyebrow?: string; title: string; lede?: ReactNode; children?: ReactNode }) {
   return <header>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1 className="h1">{title}</h1>{lede && <p className="lede">{lede}</p>}{children}</header>
+}
+
+/** Radio group (segmented control) following the ARIA pattern: one tab stop, arrow keys move and select. */
+export function RadioGroup<T extends string>({ name, value, opts, set }: { name: string; value: T; opts: [T, string][]; set: (v: T) => void }) {
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({})
+  function key(e: React.KeyboardEvent) {
+    const i = opts.findIndex(o => o[0] === value); let n = -1
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') n = (i + 1) % opts.length; else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') n = (i - 1 + opts.length) % opts.length
+    if (n >= 0) { e.preventDefault(); set(opts[n][0]); refs.current[opts[n][0]]?.focus() }
+  }
+  return (<div className="seg" role="radiogroup" aria-label={name} onKeyDown={key}>{opts.map(([v, l]) => <button key={v} ref={el => { refs.current[v] = el }} role="radio" aria-checked={value === v} tabIndex={value === v ? 0 : -1} className={value === v ? 'on' : ''} onClick={() => set(v)}>{l}</button>)}</div>)
 }
