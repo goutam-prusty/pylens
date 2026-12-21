@@ -41,7 +41,7 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   const [an, setAn] = useState<Analysis | null>(null), [steps, setSteps] = useState<Step[]>([]), [done, setDone] = useState<Done | null>(null), [status, setStatus] = useState(''), [waiting, setWaiting] = useState<InputReq | null>(null)
   const [figs, setFigs] = useState<Fig[]>([]), [running, setRunning] = useState(false), [cur, setCur] = useState(0), [follow, setFollow] = useState(true), [play, setPlay] = useState(false), [speed, setSpeed] = useState(900)
   const [rtab, setRtab] = useState<RTab>('flow'), [btab, setBtab] = useState<BTab>('explain'), [otab, setOtab] = useState<'out' | 'err'>('out'), [mtab, setMtab] = useState<'code' | RTab | BTab | 'out'>('code')
-  const [fit, setFit] = useState(0), [msg, setMsg] = useState<string | null>(null), [confirm, setConfirm] = useState<null | (() => void)>(null), [drag, setDrag] = useState(false), [userFiles, setUserFiles] = useState<Session['userFiles']>(() => (kept ? kept.userFiles : loaded.userFiles ?? session.current?.userFiles ?? []))
+  const [ekey, setEkey] = useState(0), [fit, setFit] = useState(0), [msg, setMsg] = useState<string | null>(null), [confirm, setConfirm] = useState<null | (() => void)>(null), [drag, setDrag] = useState(false), [userFiles, setUserFiles] = useState<Session['userFiles']>(() => (kept ? kept.userFiles : loaded.userFiles ?? session.current?.userFiles ?? []))
   const [quiz, setQuiz] = useState(false), [answered, setAnswered] = useState<Record<number, 'true' | 'false'>>({}), [showFiles, setShowFiles] = useState(false), [undo, setUndo] = useState<string | null>(kept?.undo ?? null)
   const [split, setSplit] = useState(42), [vsplit, setVsplit] = useState(62), [pp, setPp] = useState({ vars: true, out: true, map: true }), [wide, setWide] = useState(true)
   const inputs = useRef<string[]>([]), runId = useRef(0), fileIn = useRef<HTMLInputElement>(null), dataIn = useRef<HTMLInputElement>(null)
@@ -101,7 +101,7 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   /* program loading, with protection for unsaved edits */
   const dirty = isDirty({ code, base, modules, baseModules })
   const guard = (fn: () => void) => (dirty ? setConfirm(() => fn) : fn())
-  const loadText = (text: string, nm: string, e?: Example) => { setCode(text); setBase(text); setName(nm); setEx(e); setModules([]); setBaseModules([]); setActive(nm); setSavedId(undefined); reset(); setMsg(`Loaded ${nm} (${text.split('\n').length} lines)`); setMtab('code') }
+  const loadText = (text: string, nm: string, e?: Example) => { setCode(text); setBase(text); setName(nm); setEx(e); setModules([]); setBaseModules([]); setActive(nm); setSavedId(undefined); setEkey(k => k + 1); reset(); setMsg(`Loaded ${nm} (${text.split('\n').length} lines)`); setMtab('code') }
   async function pickFile(f: File | undefined) { if (!f) return; const r = await readLocal(f, 'py'); if (!r.ok) return setMsg(r.msg); guard(() => loadText(r.text, r.name)) }
   async function pickData(fl: FileList | null) { if (!fl) return; for (const f of Array.from(fl)) { const r = await readLocal(f, 'data'); if (!r.ok) { setMsg(r.msg); continue } const nm = safeName(r.name); setUserFiles(p => [...p.filter(q => q.name !== nm), { name: nm, text: r.text }]); setMsg(`Dataset ${nm} is ready: open it with the file name "${nm}". It stays in your browser.`) } }
   /* a run in progress (for example paused at input()) could still open the file, so it is stopped */
@@ -117,9 +117,9 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
     return ''
   }
   const askAdd = () => setNameDlg({ title: 'Add a Python file', initial: 'helpers.py', label: 'File name', ok: 'Add file', check: n => checkName(n), go: n => { setModules(ms => [...ms, { name: n, text: `# ${n}\n` }]); setActive(n); reset(); setMsg(`Added ${n}. Import it from your program with: import ${n.slice(0, -3)}`) } })
-  const askRename = () => setNameDlg({ title: `Rename ${active}`, initial: active, label: 'New name', ok: 'Rename', check: n => checkName(n, active), go: n => { const old = active; if (old === name) setName(n); else setModules(ms => ms.map(f => (f.name === old ? { ...f, name: n } : f))); setActive(n); reset() } })
-  const deleteFile = (n: string) => { setModules(ms => ms.filter(f => f.name !== n)); if (active === n) setActive(name); setDelDlg(null); reset(); setMsg(`Deleted ${n}.`) }
-  const makeRunFile = (n: string) => { const m = modules.find(f => f.name === n); if (!m) return; const old = { name, text: code }, swapped = modules.map(f => (f.name === n ? old : f)); setModules(swapped); setBaseModules(swapped); setName(m.name); setCode(m.text); setBase(m.text); setActive(m.name); reset(); setMsg(`${m.name} is now the file that runs.`) }
+  const askRename = () => setNameDlg({ title: `Rename ${active}`, initial: active, label: 'New name', ok: 'Rename', check: n => checkName(n, active), go: n => { const old = active; if (old === name) setName(n); else setModules(ms => ms.map(f => (f.name === old ? { ...f, name: n } : f))); setActive(n); setEkey(k => k + 1); reset() } })
+  const deleteFile = (n: string) => { setModules(ms => ms.filter(f => f.name !== n)); if (active === n) setActive(name); setDelDlg(null); setEkey(k => k + 1); reset(); setMsg(`Deleted ${n}.`) }
+  const makeRunFile = (n: string) => { const m = modules.find(f => f.name === n); if (!m) return; const old = { name, text: code }, swapped = modules.map(f => (f.name === n ? old : f)); setModules(swapped); setBaseModules(swapped); setName(m.name); setCode(m.text); setBase(m.text); setActive(m.name); setEkey(k => k + 1); reset(); setMsg(`${m.name} is now the file that runs.`) }
   const download = () => { const text = onMain ? code : modules.find(f => f.name === active)?.text ?? '', a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/x-python' })); a.download = active; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
   const doSave = (projName: string) => { const id = savedId ?? newId(), r = saveProject({ id, name: projName, updated: 0, main: name, files: [{ name, text: code }, ...modules], data: userFiles }); if (!r.ok) { setMsg(r.msg); return }
     setSavedId(id); setBase(code); setBaseModules(modules); setSaveDlg(false); setMsg(`Saved “${projName}” in this browser. Find it under Saved work.`) }
@@ -147,13 +147,13 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   /* ---- panels ---- */
   const fileList = [{ n: name, main: true }, ...modules.map(f => ({ n: f.name, main: false }))]
   const fileKey = (e: React.KeyboardEvent) => { const i = fileList.findIndex(f => f.n === active); let n = -1; if (e.key === 'ArrowRight') n = (i + 1) % fileList.length; else if (e.key === 'ArrowLeft') n = (i - 1 + fileList.length) % fileList.length; if (n >= 0) { e.preventDefault(); setActive(fileList[n].n); setTimeout(() => document.getElementById('ftab-' + fileList[n].n)?.focus(), 0) } }
-  const fileTabs = (<div className="filetabs" role="tablist" aria-label="Project files" onKeyDown={fileKey}>{fileList.map(f => <span key={f.n} className={`ftab ${active === f.n ? 'on' : ''}`}>
+  const fileTabs = (<div className="filetabs"><div className="ftabs" role="tablist" aria-label="Project files" onKeyDown={fileKey}>{fileList.map(f => <span key={f.n} className={`ftab ${active === f.n ? 'on' : ''}`}>
     <button id={'ftab-' + f.n} role="tab" className="tabbtn" aria-selected={active === f.n} tabIndex={active === f.n ? 0 : -1} onClick={() => setActive(f.n)} data-testid={`ftab-${f.n}`}>{f.n}{f.main && <span className="run-mark"> · runs</span>}</button>
-    {!f.main && <button className="x" aria-label={`Delete ${f.n}`} onClick={() => setDelDlg(f.n)}><span aria-hidden="true">×</span></button>}</span>)}
+    {!f.main && <button className="x" aria-label={`Delete ${f.n}`} onClick={() => setDelDlg(f.n)}><span aria-hidden="true">×</span></button>}</span>)}</div>
     <button className="ftab-add" onClick={askAdd} data-testid="add-file">+ Add file</button></div>)
   const editor = (<div className="flex h-full min-h-0 flex-col">{fileTabs}
     <div className={`relative min-h-0 flex-1 ${drag ? 'drop-on' : ''}`} onDragOver={e => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); pickFile(e.dataTransfer.files[0]) }}>
-      <CodeEditor {...edProps} />{drag && <div className="drop-hint">Drop a .py file to open it</div>}</div>
+      <CodeEditor key={ekey} {...edProps} />{drag && <div className="drop-hint">Drop a .py file to open it</div>}</div>
     <p className="hint-bar" style={{ margin: 0 }}>Tab indents. To move focus out of the editor with Tab, press Ctrl+M first (Ctrl+Shift+M on a Mac).{!onMain && ' You are editing a module; Run always runs ' + name + '.'}</p></div>)
   const flow = !gi ? <Empty t={synErr ? 'The flowchart appears once the code has no syntax errors. See the Error Inspector.' : an && an.ok && !an.graph ? an.note ?? '' : 'Preparing the flowchart…'} /> : s && d ? (<Flowchart gi={gi} d={d} info={d.info} cur={c} follow={follow} fitNonce={fit} waitingNode={waitingNode} errNode={errNode} big={pres} onNode={id => { const v = d.visits.get(id); if (v?.length) go(v.find(i => i > c) ?? v[0]) }} />)
     : <Flowchart gi={gi} d={{ info: [], vedges: new Map(), visits: new Map(), edgeUse: new Map(), excSteps: [] }} info={[]} cur={0} follow={false} fitNonce={fit} waitingNode={null} errNode={null} big={pres} onNode={() => {}} />
@@ -169,7 +169,7 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
     vars: s ? <Variables s={s} prev={steps[c - 1]} /> : <Empty t="No variables yet." />, stack: s ? <Stack s={s} /> : <Empty t="No call stack yet." />,
     timeline: d && gi ? <Timeline steps={steps} info={d.info} gi={gi} cur={c} onPick={go} /> : <Empty t="The timeline fills in as the program runs." /> }
   const outPanel = otab === 'out' ? (<div><Console out={outText} upto={waiting && c === last ? outText.length : s ? Math.min(s.out, outText.length || s.out) : 0} prevUpto={steps[c - 1]?.out ?? 0} ins={done?.ins ?? []} waiting={waiting && c === last ? waiting : null} onSubmit={submit} supported={runner.inputSupported} />
-    {figs.filter(f => f.step <= c || (!!done && c === last)).map((f, i) => <figure key={i} className="fig"><img src={'data:image/png;base64,' + f.png} alt={f.title || 'Matplotlib figure'} /><figcaption>Rendered by real Matplotlib{f.title ? ` · ${f.title}` : ''}</figcaption></figure>)}</div>)
+    {figs.filter(f => f.step <= c || (!!done && c === last)).map((f, i) => <figure key={i} className="fig"><img src={'data:image/png;base64,' + f.png} alt={f.alt || f.title || 'Matplotlib figure'} /><figcaption>Rendered by real Matplotlib{f.title ? ` · ${f.title}` : ''}</figcaption></figure>)}</div>)
     : <ErrorInspector r={report} lint={an && an.ok ? an.lint : []} code={code} onApply={applyFix} />
   const tabs = (base: string, label: string, items: [string, string, boolean?][], v: string, set: (x: never) => void) => <Tabs idBase={base} label={label} items={items.map(([id, l, b]) => ({ id, label: l, badge: b }))} value={v} onChange={set as never} />
   const panelOf = (base: string, id: string, cls: string, children: React.ReactNode) => <div role="tabpanel" id={`${base}-panel-${id}`} aria-labelledby={`${base}-tab-${id}`} className={cls} tabIndex={0}>{children}</div>
@@ -243,7 +243,7 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
     <div className="flex min-h-0 flex-1 gap-0 p-2" style={{ ['--split' as string]: split + '%' }}>
       <div className="col" style={{ width: split + '%' }}><div className="panel min-h-0 flex-1"><h3 className="ph">Code Editor</h3><div className="min-h-0 flex-1">{editor}</div></div>
         <div className="panel mt-2" style={{ height: 38 + '%' }}>{tabs('out', 'Output', [['out', 'Output Console'], ['err', 'Error Inspector', !!report]], otab, setOtab as never)}{panelOf('out', otab, 'min-h-0 flex-1 overflow-auto p-2', outPanel)}</div></div>
-      <Splitter onDrag={dx => setSplit(p => Math.min(70, Math.max(25, p + dx)))} />
+      <Splitter value={split} onDrag={dx => setSplit(p => Math.min(70, Math.max(25, p + dx)))} />
       <div className="col min-w-0 flex-1"><div className="panel" style={{ height: vsplit + '%' }}>{tabs('vis', 'Visualization', [['flow', 'Flowchart'], ['map', 'Execution Map'], ['memory', 'Memory & Objects'], ['data', 'Data tables']], rtab, setRtab as never)}{panelOf('vis', rtab, `min-h-0 flex-1 ${rtab === 'flow' ? '' : 'overflow-auto p-2'}`, rpanel[rtab])}</div>
         <div className="panel mt-2 min-h-0 flex-1">{tabs('info', 'Explanation and state', [['explain', 'Explanation'], ['vars', 'Variables'], ['stack', 'Call Stack'], ['timeline', 'Execution Timeline']], btab, setBtab as never)}{panelOf('info', btab, 'min-h-0 flex-1 overflow-auto p-2', bpanel[btab])}</div></div></div>{modals}</div>)
   void setVsplit
@@ -257,7 +257,7 @@ function NameDialog({ d, onClose }: { d: { title: string; initial: string; label
 }
 const Empty = ({ t }: { t: string }) => <div className="p-4 text-sm text-muted">{t}</div>
 function liveOut(done: Done | null, w: InputReq | null) { return done?.out ?? w?.out ?? '' }
-function Splitter({ onDrag }: { onDrag: (pct: number) => void }) {
-  return <div className="splitter" role="separator" aria-orientation="vertical" tabIndex={0} aria-label="Resize panels" onKeyDown={e => { if (e.key === 'ArrowLeft') onDrag(-3); if (e.key === 'ArrowRight') onDrag(3) }}
+function Splitter({ onDrag, value }: { onDrag: (pct: number) => void; value: number }) {
+  return <div className="splitter" role="separator" aria-orientation="vertical" aria-valuenow={Math.round(value)} aria-valuemin={25} aria-valuemax={70} aria-valuetext={`Code panel ${Math.round(value)} percent wide`} tabIndex={0} aria-label="Resize panels" onKeyDown={e => { if (e.key === 'ArrowLeft') onDrag(-3); if (e.key === 'ArrowRight') onDrag(3) }}
     onPointerDown={e => { const el = e.currentTarget, par = el.parentElement!, w = par.getBoundingClientRect().width; let lx = e.clientX; el.setPointerCapture(e.pointerId); const mv = (m: PointerEvent) => { onDrag((m.clientX - lx) / w * 100); lx = m.clientX }; const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up) }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up) }} />
 }

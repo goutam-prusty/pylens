@@ -31,7 +31,7 @@ export function Dialog({ title, onClose, children, footer, wide, className = '',
   return createPortal(
     <div className="dlg-back" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div ref={ref} className={`dlg ${wide ? 'wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} onKeyDown={key} data-testid={testid}>
-        <div className="dlg-h"><h2 id={id}>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close dialog"><span aria-hidden="true">✕</span></button></div>
+        <div className="dlg-h"><h2 id={id}>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><span aria-hidden="true">✕</span></button></div>
         <div className="dlg-b">{children}</div>{footer && <div className="dlg-f">{footer}</div>}
       </div></div>, document.body)
 }
@@ -56,7 +56,7 @@ export const MenuItem = ({ children, ...p }: React.ButtonHTMLAttributes<HTMLButt
 export function Tabs<T extends string>({ items, value, onChange, label, idBase, className = 'tabs' }: { items: { id: T; label: ReactNode; badge?: boolean; testid?: string }[]; value: T; onChange: (v: T) => void; label: string; idBase: string; className?: string }) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({})
   function key(e: KeyboardEvent) {
-    const i = items.findIndex(t => t.id === value); let n = -1
+    const f = items.findIndex(t => refs.current[t.id] === document.activeElement), i = f >= 0 ? f : items.findIndex(t => t.id === value); let n = -1
     if (e.key === 'ArrowRight') n = (i + 1) % items.length; else if (e.key === 'ArrowLeft') n = (i - 1 + items.length) % items.length; else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = items.length - 1
     if (n >= 0) { e.preventDefault(); e.stopPropagation(); onChange(items[n].id); refs.current[items[n].id]?.focus() }
   }

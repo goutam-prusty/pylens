@@ -120,7 +120,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 .codeblock { border: 1px solid var(--line); border-radius: 8px; background: var(--soft); overflow: hidden; margin: 14px 0; }
 .codeblock-h { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--line); font: 12.5px var(--mono); color: var(--muted); } .codeblock-h .sp { flex: 1; }
 .codeblock pre { margin: 0; padding: 12px 14px; overflow: auto; font: 13.5px/1.55 var(--mono); tab-size: 4; } .codeblock code { background: none; padding: 0; font-size: inherit; }
-.codeblock .ln { color: var(--muted); user-select: none; display: inline-block; width: 2.4ch; margin-right: 1.4ch; text-align: right; opacity: .8; }
+.codeblock .ln { color: var(--muted); user-select: none; display: inline-block; width: 2.4ch; margin-right: 1.4ch; text-align: right; }
 .tk-k { color: var(--blue); font-weight: 600; } .tk-s { color: var(--ok); } .tk-c { color: var(--muted); font-style: italic; } .tk-n { color: var(--bad); }
 .codeblock.out pre { color: var(--ink); background: var(--panel); }
 
@@ -175,3 +175,10 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 
 /* tables */
 .ptable { width: 100%; border-collapse: collapse; font-size: 14px; } .ptable th, .ptable td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; } .ptable thead th { font: 600 12px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom-color: var(--ink); } .ptable tbody th { font-weight: 600; white-space: nowrap; } .ptable td:nth-child(2) { white-space: nowrap; }
+
+/* small screens: nothing may force the page wider than the viewport */
+.ptable th, .ptable td { overflow-wrap: anywhere; } .ptable kbd { white-space: normal; }
+.filters select, .filters .sel { max-width: 100%; min-width: 0; }
+@media (max-width: 700px) { .ptable td { white-space: normal !important; } }
+.ftabs { display: flex; align-items: stretch; }
+.react-flow__attribution a { display: inline-block; min-height: 24px; min-width: 24px; padding: 4px 6px; line-height: 16px; }

@@ -40,11 +40,13 @@ export default function Providers({ children }: { children: ReactNode }) {
   const [palette, setPalette] = useState(false), [settingsOpen, setSettingsOpen] = useState(false), [pres, setPres] = useState(false)
   const [confirm, setConfirm] = useState<null | (() => void)>(null), [draft, setDraft] = useState<Draft | null>(null)
 
-  useEffect(() => { const s = loadSettings(); setS(s); setDraft(loadDraft()) }, [])
+  const [ready, setReady] = useState(false)
+  useEffect(() => { const s = loadSettings(); setS(s); setDraft(loadDraft()); setReady(true) }, [])
   useEffect(() => {
+    if (!ready) return // the inline script in <head> has already applied the saved theme; don't override it with defaults
     const apply = () => { const d = resolveDark(settings.theme); setDark(d); const h = document.documentElement; h.classList.toggle('dark', d); h.dataset.motion = settings.motion === 'reduce' ? 'reduce' : ''; h.dataset.text = settings.text === 'large' ? 'large' : '' }
     apply(); const mq = matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change', apply); return () => mq.removeEventListener('change', apply)
-  }, [settings.theme, settings.motion, settings.text])
+  }, [ready, settings.theme, settings.motion, settings.text])
   const setSettings = useCallback((p: Partial<Settings>) => setS(prev => { const n = { ...prev, ...p }; saveSettings(n); return n }), [])
   const toggleTheme = useCallback(() => setSettings({ theme: dark ? 'light' : 'dark' }), [dark, setSettings])
 

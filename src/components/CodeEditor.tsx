@@ -25,6 +25,6 @@ export default function CodeEditor(p: EdProps) {
     const model = e.getModel(); if (model) m.editor.setModelMarkers(model, 'pylens', mk)
   }
   useEffect(paint) // eslint-disable-line react-hooks/exhaustive-deps
-  return (<Editor height="100%" language="python" path={p.path ? `inmemory://pylens/${p.path}` : undefined} value={p.value} theme={p.dark ? 'vs-dark' : 'light'} onChange={v => p.onChange(v ?? '')} onMount={onMount}
+  return (<Editor height="100%" language="python" path={p.path ? `inmemory://pylens/${p.path}` : undefined} value={p.value} theme={p.dark ? 'pylens-dark' : 'light'} beforeMount={m => m.editor.defineTheme('pylens-dark', { base: 'vs-dark', inherit: true, rules: [{ token: 'comment', foreground: '7FB069' }], colors: {} })} onChange={v => p.onChange(v ?? '')} onMount={onMount}
     options={{ readOnly: p.readOnly, minimap: { enabled: false }, fontSize: p.fontSize, glyphMargin: true, scrollBeyondLastLine: false, automaticLayout: true, lineNumbersMinChars: 3, tabSize: 4, wordWrap: 'on', padding: { top: 8 }, ariaLabel: 'Python code editor' }} />)
 }

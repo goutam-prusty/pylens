@@ -33,9 +33,9 @@ jobs:
       - run: npm run build
 
   runtime:
-    name: Examples and browser tests (real Pyodide)
+    name: Examples, content and packages (real Pyodide)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -47,21 +47,54 @@ jobs:
           key: pyodide-${{ hashFiles('scripts/setup_pyodide.mjs', 'package-lock.json') }}
       - run: npm run setup:pyodide
       - run: npm run test:examples
-      - run: npx playwright install --with-deps chromium
+      - name: Reference snippets and practice exercises run as documented
+        run: npm run test:content
+      - name: Package status claims are true (one Pyodide per domain)
+        run: npm run test:packages
+
+  browsers:
+    name: Browser tests (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]   # webkit = Playwright's WebKit build, not Safari
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22', cache: npm }
+      - run: npm ci
+      - uses: actions/cache@v5
+        with:
+          path: .cache/pyodide
+          key: pyodide-${{ hashFiles('scripts/setup_pyodide.mjs', 'package-lock.json') }}
+      - run: npm run setup:pyodide
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run build
-      - name: Browser tests
+      - name: Start the app
         run: |
           mkdir -p e2e-output
           npx next start -p 3100 > e2e-output/server.log 2>&1 &
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3100 && break; sleep 1; done
-          npm run test:e2e
+      - name: Regression suite
+        run: npm run test:e2e
+      - name: User journeys and failure scenarios
+        if: success() || failure()
+        run: npm run test:journeys
+      - name: Accessibility audit (axe-core)
+        if: success() || failure()
+        run: npm run test:a11y
       - name: Check the Monaco files the real CDN delivers
+        if: matrix.browser == 'chromium'
         run: npm run test:cdn
       - name: Keep diagnostics when something failed
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: test-diagnostics
+          name: test-diagnostics-${{ matrix.browser }}
           path: |
             e2e-output/
             tests/examples-result.json

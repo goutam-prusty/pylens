@@ -1,7 +1,7 @@
 # PyLens tracer + static analyzer. Runs inside Pyodide (a Web Worker) and under plain CPython for tests.
 #   analyze(code) -> JSON  flowchart graph (built from the AST) + "possible mistake" lint, or a syntax error
 #   run(code, limit) -> JSON  runs the program with sys.settrace, streaming steps through _js_emit
-import sys, json, io, ast, builtins, difflib, dis
+import os, sys, json, io, ast, builtins, difflib, dis
 
 # ---------------------------------------------------------------- helpers
 _SRC = ['']  # source of the program being analysed, so labels keep the student's own quote style
@@ -488,6 +488,10 @@ def preimport(code):
             except BaseException: pass   # the real error is reported, with a line number, when the program runs
     return True
 
+# Never cache bytecode for the student's files: an edit of the same length within the same second would otherwise import stale code.
+sys.dont_write_bytecode = True
+USER_DIR = os.environ.get('PYLENS_USER_DIR', '/home/pyodide/')
+
 def purge_modules(names_json):
     """Forget the student's own modules so the next run imports their current text (the interpreter outlives a run)."""
     import importlib
@@ -501,9 +505,9 @@ def _where(e):
     tb, hit = e.__traceback__, None
     while tb:
         fn = tb.tb_frame.f_code.co_filename
-        if fn != '<user>' and fn.endswith('.py') and fn.startswith('/home/pyodide/'): hit = tb
+        if fn != '<user>' and fn.endswith('.py') and fn.startswith(USER_DIR): hit = tb
         tb = tb.tb_next
-    if hit is None and isinstance(e, SyntaxError) and e.filename and e.filename.startswith('/home/pyodide/'):
+    if hit is None and isinstance(e, SyntaxError) and e.filename and e.filename.startswith(USER_DIR):
         return dict(file=e.filename.rsplit('/', 1)[-1], fileLine=e.lineno, fileFunc='<module>')
     if hit is None: return {}
     return dict(file=hit.tb_frame.f_code.co_filename.rsplit('/', 1)[-1], fileLine=hit.tb_lineno, fileFunc=hit.tb_frame.f_code.co_name)

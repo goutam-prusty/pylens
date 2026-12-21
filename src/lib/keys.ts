@@ -1,6 +1,6 @@
 /* Which key presses the step-through shortcuts (Space, ← →, Esc) may take over. They are for the page background and the
    plain reading areas; anything with keyboard behaviour of its own keeps it. */
-const OWNS_KEYS = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .monaco-editor, [role=dialog], [role=separator]'
+const OWNS_KEYS = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .monaco-editor, [role=dialog], [role=separator], [role=tablist], [role=menu], [role=radiogroup], [role=listbox]'
 const PRESSABLE = 'button, a[href], summary, label, [role=button], [role=tab], [role=radio], [role=checkbox]'
 
 export function isShortcut(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; target: EventTarget | null }): boolean {

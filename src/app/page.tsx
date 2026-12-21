@@ -13,7 +13,7 @@ export default function Home() {
         <p className="eyebrow">Python, made visible</p>
         <h1 id="hero-h" className="display">See what your Python code is actually doing.</h1>
         <p className="lede">Write and run Python in your browser, step through it line by line, and learn the language and its data and machine-learning ecosystem. Nothing to install, and your code never leaves your machine.</p>
-        <div className="hero-cta"><Link href="/workbench" className="btn-primary btn-lg" data-testid="cta-workbench">Open the workbench</Link><Link href="/learn" className="btn btn-lg">Start learning</Link></div>
+        <div className="hero-cta"><Link href="/workbench" className="btn-primary btn-lg" data-testid="cta-workbench">Open the workbench</Link><Link href="/learn" className="btn btn-lg">Start learning</Link><OpenBtn spec={{ kind: 'new' }} className="btn btn-lg btn-quiet" testid="new-program">Blank program</OpenBtn></div>
         <Resume />
       </div>
       <figure className="snap" style={{ margin: 0 }} aria-label="A program paused on its second loop pass">
