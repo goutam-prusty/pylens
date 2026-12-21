@@ -36,9 +36,11 @@ const BROWSER = process.env.BROWSER || 'chromium'
 if (!pw[BROWSER]?.launch) die('unknown BROWSER ' + BROWSER)
 const browser = await pw[BROWSER].launch()
 console.log('browser engine: ' + BROWSER + ' ' + browser.version())
+const SCHEME = 'dark'
 async function newPage(vp = { width: 1440, height: 900 }) {
   const ctx = await browser.newContext({ viewport: vp, colorScheme: 'dark' }), page = await ctx.newPage(); await page.emulateMedia({ colorScheme: 'dark' }) /* the context option alone is not honoured by Playwright's Firefox */; page.errs = []
   page.on('pageerror', e => { console.log('   page error:', e.stack || e.message); page.errs.push('pageerror: ' + e.message) }); page.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) page.errs.push('console: ' + m.text().slice(0, 200)) })
+  await page.addInitScript(w => { try { if (matchMedia('(prefers-color-scheme: dark)').matches !== (w === 'dark') && !localStorage.getItem('pylens.settings.v1')) localStorage.setItem('pylens.settings.v1', JSON.stringify({ theme: w })) } catch {} }, SCHEME) /* some engines (Playwright's Firefox) ignore colour-scheme emulation: fall back to an explicit theme so the rest of the suite still runs; tests of 'follows the system' are skipped there */
   await page.route('**/cdn.jsdelivr.net/**', route => {
     const u = new URL(route.request().url()); let file
     const a = u.pathname.match(/\/pyodide\/v[\d.]+\/full\/(.+)$/), b = u.pathname.match(/\/monaco-editor@[\d.]+\/(.+)$/)
@@ -48,7 +50,7 @@ async function newPage(vp = { width: 1440, height: 900 }) {
     if (file && fs.existsSync(file)) route.fulfill({ body: fs.readFileSync(file), headers: { 'content-type': MIME[file.split('.').pop()] ?? 'application/octet-stream', 'cross-origin-resource-policy': 'cross-origin', 'access-control-allow-origin': '*' } })
     else route.fulfill({ status: 404, body: '' })
   })
-  await page.goto(BASE); return page
+  await page.goto(BASE); page.noScheme = await page.evaluate(w => matchMedia('(prefers-color-scheme: dark)').matches !== (w === 'dark'), SCHEME); return page
 }
 const finished = (p, ms = 120000) => p.waitForFunction(() => /step \d+\/\d+$/.test(document.querySelector('[data-testid=stepcount]')?.textContent ?? ''), null, { timeout: ms })
 const goHome = p => p.click('a[aria-label="PyLens home"]')
@@ -174,7 +176,7 @@ await test('upload: valid .py, wrong type, empty, too large, binary; unsaved edi
   await p.setInputFiles(inp, { name: 'bin.py', mimeType: 'text/x-python', buffer: Buffer.from([0x70, 0, 0x71]) }); ok(await toast(p, /binary data/), 'binary rejected')
   await p.waitForSelector('.monaco-editor', { timeout: 60000 }); await p.setInputFiles(inp, { name: 'mine.py', mimeType: 'text/x-python', buffer: Buffer.from('print("from file")\r\nx = 1\r\n') })
   ok(await toast(p, /Loaded mine\.py/), 'valid file loaded with confirmation'); ok(await textHas(p, '[data-testid=filename]', /mine\.py/), 'filename shown')
-  await setCode(p, 'print("my edit")\n'); await p.waitForTimeout(300) /* let React render the edit before the next action, as a person would */; await p.setInputFiles(inp, { name: 'other.py', mimeType: 'text/x-python', buffer: Buffer.from('print(2)\n') }); ok(await has(p, '[data-testid=confirm-discard]'), 'confirmation before discarding edits')
+  await p.waitForFunction(() => window.monaco.editor.getEditors().some(e => e.getContainerDomNode().isConnected && e.getModel().getValue().includes('from file'))); await setCode(p, 'print("my edit")\n'); await p.waitForTimeout(300) /* let React render the edit before the next action, as a person would */; await p.setInputFiles(inp, { name: 'other.py', mimeType: 'text/x-python', buffer: Buffer.from('print(2)\n') }); ok(await has(p, '[data-testid=confirm-discard]'), 'confirmation before discarding edits')
   ok((await p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue())).includes('my edit'), 'edits kept until confirmed'); await p.click('[data-testid=confirm-discard]'); ok(await textHas(p, '[data-testid=filename]', /other\.py/), 'loaded after confirming')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })

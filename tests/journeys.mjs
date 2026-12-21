@@ -84,7 +84,7 @@ await test('exercise: wrong answer explained, hints, check passes, progress reme
   await p.click('[data-testid=check]'); ok(await has(p, '[data-testid=check-result] .bad'), 'starter code fails the check'); ok(await p.isDisabled('[data-testid=solution]'), 'solution locked until tried twice')
   await p.click('[data-testid=hint]'); ok(await has(p, '[data-testid=hints] li'), 'hint appears')
   await setCode(p, 'def greet(name):\n    name = name.strip()\n    return f"Hello, {name or \'stranger\'}!"\n'); await p.click('[data-testid=check]'); ok(await has(p, '[data-testid=check-result] .ok', 30000), 'correct solution passes')
-  await p.goto(new URL(p.url()).origin + '/practice'); ok(await textHas(p, 'main', /Done/), 'practice list remembers it')
+  await p.goto(new URL(p.url()).origin + '/practice'); await p.waitForFunction(() => /[1-9]\d* done/.test(document.querySelector('main')?.innerText ?? ''), null, { timeout: 10000 }).catch(() => {}); ok(await textHas(p, 'main', /[1-9]\d* done/), 'practice list remembers it')
 })
 
 await test('failure: syntax error is explained, not a crash', async () => {
@@ -113,12 +113,12 @@ await test('failure: Python runtime cannot be downloaded', async () => {
   await p.waitForFunction(() => /could not|failed|error|network/i.test(document.body.innerText), null, { timeout: 90000 }).catch(() => {}); ok(/could not|failed|error|network|offline/i.test(await p.innerText('body')), 'a readable error is shown, not a blank panel'); ok(await p.isEnabled('[data-testid=run]'), 'Run can be retried')
 })
 await test('persistence: refresh keeps settings; theme follows system by default and can be overridden', async () => {
-  const p = await newPage({ colorScheme: 'dark' }); ok(await p.evaluate(() => document.documentElement.classList.contains('dark')), 'system dark theme by default')
+  const p = await newPage({ colorScheme: 'dark' }); if (p.noScheme) console.log('   (skipped: this engine ignores colour-scheme emulation, so "follows the system" cannot be tested here)'); else ok(await p.evaluate(() => document.documentElement.classList.contains('dark')), 'system dark theme by default')
   await p.click('[data-testid=theme]'); ok(!(await p.evaluate(() => document.documentElement.classList.contains('dark'))), 'toggled to light'); await p.waitForFunction(() => localStorage.getItem('pylens.settings.v1')?.includes('light')); await p.reload(); ok(!(await p.evaluate(() => document.documentElement.classList.contains('dark'))), 'choice survives reload: ' + await p.evaluate(() => document.documentElement.className + '|' + localStorage.getItem('pylens.settings.v1')))
   await p.click('[data-testid=open-settings]'); await p.locator('label.chk:has-text("arge") input').check(); ok(await p.evaluate(() => document.documentElement.dataset.text === 'large'), 'larger text applies')
 })
 await test('search finds topics, reference, errors and packages', async () => {
-  const p = await newPage(); for (const [q, href] of [['decorators', /learn|examples|reference/], ['ZeroDivisionError', /reference/], ['pandas', /ecosystem|examples/]]) { await p.keyboard.press('Control+k'); await p.keyboard.type(q); await p.waitForSelector('[role=option]', { timeout: 10000 }).catch(() => {}); ok(await p.locator('[role=option]').count() > 0, `results for ${q}`); await p.keyboard.press('Enter'); await p.waitForFunction(() => location.pathname !== '/'); ok(href.test(new URL(p.url()).pathname), `${q} → ${new URL(p.url()).pathname}`); await p.goto(new URL(p.url()).origin + '/') }
+  const p = await newPage(); for (const [q, href] of [['decorators', /learn|examples|reference/], ['ZeroDivisionError', /reference/], ['pandas', /ecosystem|examples/]]) { for (let t = 0; t < 8 && !(await p.locator('[role=combobox]').count()); t++) { await p.keyboard.press('Control+k'); await p.waitForTimeout(400) } await p.keyboard.type(q); await p.waitForSelector('[role=option]', { timeout: 10000 }).catch(() => {}); ok(await p.locator('[role=option]').count() > 0, `results for ${q}`); await p.keyboard.press('Enter'); await p.waitForFunction(() => location.pathname !== '/'); ok(href.test(new URL(p.url()).pathname), `${q} → ${new URL(p.url()).pathname}`); await p.goto(new URL(p.url()).origin + '/') }
 })
 
 await finish()

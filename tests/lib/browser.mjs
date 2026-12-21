@@ -31,9 +31,11 @@ export async function test(name, fn) {
 }
 export async function newPage(opts = {}) {
   const { viewport = { width: 1440, height: 900 }, goto = '/', routes, ...ctxOpts } = opts
+  const SCHEME = ctxOpts.colorScheme ?? 'light'
   const ctx = await browser.newContext({ viewport, colorScheme: 'light', ...ctxOpts }), page = await ctx.newPage(); await page.emulateMedia({ colorScheme: ctxOpts.colorScheme ?? 'light' }) /* Playwright's Firefox ignores the context option */; page.errs = []
   page.on('pageerror', e => page.errs.push('pageerror: ' + e.message))
   page.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) page.errs.push('console: ' + m.text()) })
+  await page.addInitScript(w => { try { if (matchMedia('(prefers-color-scheme: dark)').matches !== (w === 'dark') && !localStorage.getItem('pylens.settings.v1')) localStorage.setItem('pylens.settings.v1', JSON.stringify({ theme: w })) } catch {} }, SCHEME) /* some engines (Playwright's Firefox) ignore colour-scheme emulation: fall back to an explicit theme so the rest of the suite still runs; tests of 'follows the system' are skipped there */
   await page.route('**/cdn.jsdelivr.net/**', route => {
     if (routes) { const r = routes(route); if (r) return r }
     const u = new URL(route.request().url()); let file
@@ -42,7 +44,7 @@ export async function newPage(opts = {}) {
     if (file && fs.existsSync(file)) route.fulfill({ body: fs.readFileSync(file), headers: { 'content-type': MIME[file.split('.').pop()] ?? 'application/octet-stream', 'cross-origin-resource-policy': 'cross-origin', 'access-control-allow-origin': '*' } })
     else route.fulfill({ status: 404, body: '' })
   })
-  await page.goto(BASE + goto); return page
+  await page.goto(BASE + goto); page.noScheme = await page.evaluate(w => matchMedia('(prefers-color-scheme: dark)').matches !== (w === 'dark'), SCHEME); return page
 }
 export function finish() {
   const bad = results.filter(r => !r.pass)
