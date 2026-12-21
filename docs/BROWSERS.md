@@ -20,9 +20,9 @@ Results are from the pull request’s CI run on the final commit. See the PR des
 
 | Engine | Version in CI | Result | Notes |
 | --- | --- | --- | --- |
-| Chromium (Playwright build) | see CI log | see PR | Also the only engine that can be run in the authoring sandbox |
-| Firefox (Playwright build) | see CI log | see PR | Playwright’s Firefox ignores colour-scheme emulation, so the test “follows the system theme” is skipped there and an explicit theme is used |
-| WebKit (Playwright build) | see CI log | see PR | |
+| Chromium (Playwright build) | 153.0.8010.12 | e2e 315/315 · journeys 98/98 · axe 156/156 | Also the only engine that can be run in the authoring sandbox |
+| Firefox (Playwright build) | 155.0 | e2e 315/315 · journeys 97/97 (1 assertion skipped) · axe 156/156 | Playwright’s Firefox ignores colour-scheme emulation, so the test “follows the system theme” is skipped there and an explicit theme is used |
+| WebKit (Playwright build) | 26.6 | e2e 315/315 · journeys 98/98 · axe 156/156 | WebKit automation is not Safari: no Safari UI, no real iOS |
 
 ## What this does not prove
 
