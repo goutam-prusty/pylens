@@ -148,7 +148,7 @@ await test('user input: live state while waiting, preserves stack, resumes', asy
   await p.waitForSelector('[data-testid=input-box]', { timeout: 120000 })
   ok(await textHas(p, '[data-testid=console]', /Name\?/), 'prompt visible while waiting'); ok(await has(p, '.fc-wait'), 'flowchart node flagged "waiting for input"')
   ok(+(await p.textContent('[data-testid=stepcount]')).match(/step (\d+)/)[1] >= 2, 'steps already streamed while paused'); ok(/\+$/.test(await p.textContent('[data-testid=stepcount]')), 'run still in progress')
-  await p.fill('[data-testid=input-box]', 'Bo'); await p.press('[data-testid=input-box]', 'Enter'); await p.waitForSelector('[data-testid=input-box]'); await p.fill('[data-testid=input-box]', '41'); await p.press('[data-testid=input-box]', 'Enter')
+  await p.fill('[data-testid=input-box]', 'Bo'); await p.press('[data-testid=input-box]', 'Enter'); await p.waitForFunction(() => /Age\?/.test(document.querySelector('[data-testid=console]')?.textContent ?? '')); await p.waitForSelector('[data-testid=input-box]'); await p.fill('[data-testid=input-box]', '41'); await p.press('[data-testid=input-box]', 'Enter')
   await finished(p); const c = await p.textContent('[data-testid=console]'); ok(/Hi Bo 42/.test(c), 'resumed and finished: ' + c.slice(-30)); ok(await p.locator('.c-in').count() >= 1, 'typed input styled differently from output')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
