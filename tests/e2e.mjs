@@ -37,7 +37,7 @@ if (!pw[BROWSER]?.launch) die('unknown BROWSER ' + BROWSER)
 const browser = await pw[BROWSER].launch()
 console.log('browser engine: ' + BROWSER + ' ' + browser.version())
 async function newPage(vp = { width: 1440, height: 900 }) {
-  const ctx = await browser.newContext({ viewport: vp, colorScheme: 'dark' }), page = await ctx.newPage(); page.errs = []
+  const ctx = await browser.newContext({ viewport: vp, colorScheme: 'dark' }), page = await ctx.newPage(); await page.emulateMedia({ colorScheme: 'dark' }) /* the context option alone is not honoured by Playwright's Firefox */; page.errs = []
   page.on('pageerror', e => { console.log('   page error:', e.stack || e.message); page.errs.push('pageerror: ' + e.message) }); page.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) page.errs.push('console: ' + m.text().slice(0, 200)) })
   await page.route('**/cdn.jsdelivr.net/**', route => {
     const u = new URL(route.request().url()); let file
@@ -64,7 +64,8 @@ const has = (p, sel, ms = 8000) => p.waitForSelector(sel, { timeout: ms, state: 
 // the flowchart and editor repaint a moment after the step counter, so wait (up to ms) for the expected number of elements
 const count = (p, sel, n, ms = 8000) => p.waitForFunction(([s, n]) => document.querySelectorAll(s).length === n, [sel, n], { timeout: ms }).then(() => true, () => false)
 const textHas = (p, sel, re, ms = 8000) => p.waitForFunction(([s, r]) => new RegExp(r).test(document.querySelector(s)?.textContent ?? ''), [sel, re.source], { timeout: ms }).then(() => true, () => false)
-const setCode = (p, code) => p.evaluate(c => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().setValue(c), code)
+const edReady = p => p.waitForFunction(() => window.monaco?.editor.getEditors().some(e => e.getContainerDomNode().isConnected), null, { timeout: 30000 })
+const setCode = async (p, code) => { await edReady(p); return p.evaluate(c => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().setValue(c), code) }
 
 await test('app loads, cross-origin isolated, navigator shows 3 profiles + All', async () => {
   const p = await newPage(); ok(await p.evaluate(() => crossOriginIsolated), 'crossOriginIsolated (needed for input())')
@@ -228,7 +229,7 @@ await test('every lab renders and responds (no errors)', async () => {
   ok(!p.errs.length, 'no page errors in labs: ' + p.errs.join(' | '))
 })
 
-const code = p => p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue())
+const code = async p => { await edReady(p); return p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue()) }
 const newProgram = async p => { await p.click('[data-testid=new-program]'); await p.waitForSelector('.monaco-editor', { timeout: 60000 }) }
 const resume = async p => { await p.click('[data-testid=resume-code]', { timeout: 5000 }); await p.waitForSelector('.monaco-editor', { timeout: 60000 }) }
 

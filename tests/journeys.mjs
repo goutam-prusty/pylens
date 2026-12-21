@@ -118,7 +118,7 @@ await test('persistence: refresh keeps settings; theme follows system by default
   await p.click('[data-testid=open-settings]'); await p.locator('label.chk:has-text("arge") input').check(); ok(await p.evaluate(() => document.documentElement.dataset.text === 'large'), 'larger text applies')
 })
 await test('search finds topics, reference, errors and packages', async () => {
-  const p = await newPage(); for (const [q, href] of [['decorators', /learn|examples|reference/], ['ZeroDivisionError', /reference/], ['pandas', /ecosystem|examples/]]) { await p.keyboard.press('Control+k'); await p.keyboard.type(q); await p.waitForTimeout(300); ok(await p.locator('[role=option]').count() > 0, `results for ${q}`); await p.keyboard.press('Enter'); await p.waitForFunction(() => location.pathname !== '/'); ok(href.test(new URL(p.url()).pathname), `${q} → ${new URL(p.url()).pathname}`); await p.goto(new URL(p.url()).origin + '/') }
+  const p = await newPage(); for (const [q, href] of [['decorators', /learn|examples|reference/], ['ZeroDivisionError', /reference/], ['pandas', /ecosystem|examples/]]) { await p.keyboard.press('Control+k'); await p.keyboard.type(q); await p.waitForSelector('[role=option]', { timeout: 10000 }).catch(() => {}); ok(await p.locator('[role=option]').count() > 0, `results for ${q}`); await p.keyboard.press('Enter'); await p.waitForFunction(() => location.pathname !== '/'); ok(href.test(new URL(p.url()).pathname), `${q} → ${new URL(p.url()).pathname}`); await p.goto(new URL(p.url()).origin + '/') }
 })
 
 await finish()

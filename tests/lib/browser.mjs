@@ -31,7 +31,7 @@ export async function test(name, fn) {
 }
 export async function newPage(opts = {}) {
   const { viewport = { width: 1440, height: 900 }, goto = '/', routes, ...ctxOpts } = opts
-  const ctx = await browser.newContext({ viewport, colorScheme: 'light', ...ctxOpts }), page = await ctx.newPage(); page.errs = []
+  const ctx = await browser.newContext({ viewport, colorScheme: 'light', ...ctxOpts }), page = await ctx.newPage(); await page.emulateMedia({ colorScheme: ctxOpts.colorScheme ?? 'light' }) /* Playwright's Firefox ignores the context option */; page.errs = []
   page.on('pageerror', e => page.errs.push('pageerror: ' + e.message))
   page.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) page.errs.push('console: ' + m.text()) })
   await page.route('**/cdn.jsdelivr.net/**', route => {
@@ -55,8 +55,9 @@ export function finish() {
 export const has = (p, sel, ms = 8000) => p.waitForSelector(sel, { timeout: ms, state: 'visible' }).then(() => true, () => false)
 export const textHas = async (p, sel, re) => re.test((await p.textContent(sel)) ?? '')
 export const editorReady = p => p.waitForSelector('.monaco-editor', { timeout: 90000 })
-export const setCode = (p, c) => p.evaluate(v => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().setValue(v), c)
-export const getCode = p => p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue())
+export const edReady = p => p.waitForFunction(() => window.monaco?.editor.getEditors().some(e => e.getContainerDomNode().isConnected), null, { timeout: 30000 })
+export const setCode = async (p, c) => { await edReady(p); return p.evaluate(v => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().setValue(v), c) }
+export const getCode = async p => { await edReady(p); return p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue()) }
 export const finished = (p, ms = 120000) => p.waitForFunction(() => /step \d+\/\d+$/.test(document.querySelector('[data-testid=stepcount]')?.textContent ?? ''), null, { timeout: ms })
 export const run = async p => { await p.click('[data-testid=run]'); await finished(p) }
 export const isMobileNav = async p => !(await p.locator('nav[aria-label=Primary]').first().isVisible())
