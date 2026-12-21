@@ -12,7 +12,7 @@ export default function Home() {
       <div>
         <p className="eyebrow">Python, made visible</p>
         <h1 id="hero-h" className="display">See what your Python code is actually doing.</h1>
-        <p className="lede">Write and run Python in your browser, step through it line by line, and learn the language and its data and machine-learning ecosystem. Nothing to install, and your code never leaves your machine.</p>
+        <p className="lede">A Python workbench and library in one place. Write and run code in your browser, trace it line by line, look things up, and work through data, statistics and machine learning. Nothing to install, and your code never leaves your machine.</p>
         <div className="hero-cta"><Link href="/workbench" className="btn-primary btn-lg" data-testid="cta-workbench">Open the workbench</Link><Link href="/learn" className="btn btn-lg">Start learning</Link><OpenBtn spec={{ kind: 'new' }} className="btn btn-lg btn-quiet" testid="new-program">Blank program</OpenBtn></div>
         <Resume />
       </div>
@@ -24,6 +24,13 @@ export default function Home() {
       </figure>
     </section>
 
+    <section className="modes" aria-label="Learn or work">
+      <div className="mode"><h2>Learn</h2><p>Structured, but never forced. Every lesson is a program you can run.</p>
+        <ul className="linklist"><li><Link href="/learn">Paths and {TOPICS.length} topics</Link></li><li><Link href="/practice">Exercises, challenges and guided projects</Link></li><li><Link href="/labs">Interactive labs</Link></li></ul></div>
+      <div className="mode"><h2>Work</h2><p>Run, inspect and look up, without going through a lesson.</p>
+        <ul className="linklist"><li><Link href="/workbench">Workbench: multi-file projects, data files, charts</Link></li><li><Link href="/reference">Reference: built-ins, standard library, errors</Link></li><li><Link href="/ecosystem">Ecosystem: what runs here, by field</Link></li></ul></div>
+    </section>
+
     <section className="ways" aria-label="Ways in">
       <div className="way"><h2>I’m new to Python</h2><p>Start from nothing, at your own pace. No fixed course.</p>
         <ul className="linklist"><li><Link href="/paths/python-from-zero">Follow “Python from zero”</Link></li><li><Link href="/examples/py-hello">Run your first program</Link></li><li><Link href="/reference/err-nameerror">Understand your first error</Link></li></ul></div>
@@ -31,6 +38,8 @@ export default function Home() {
         <ul className="linklist"><li><Link href="/workbench">Open the workbench</Link></li><li><Link href="/learn/advanced-language">Generators, decorators, context managers</Link></li><li><Link href="/practice/proj-expense-tracker">Open a multi-file project</Link></li></ul></div>
       <div className="way"><h2>I work with data</h2><p>NumPy, pandas, statistics and scikit-learn, running for real.</p>
         <ul className="linklist"><li><Link href="/paths/data-analysis-path">Data analysis with Python</Link></li><li><Link href="/labs">Explore statistics interactively</Link></li><li><Link href="/ecosystem">See what runs in the browser</Link></li></ul></div>
+      <div className="way"><h2>I teach or prepare for interviews</h2><p>Show execution step by step, or drill the techniques that come up.</p>
+        <ul className="linklist"><li><Link href="/paths/interview-algorithms">Algorithms and problem solving</Link></li><li><Link href="/practice">Challenges with checks</Link></li><li><Link href="/workbench">Present mode for a projector</Link></li></ul></div>
     </section>
 
     <section className="section" aria-labelledby="wb-h">

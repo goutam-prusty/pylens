@@ -43,7 +43,7 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   const [rtab, setRtab] = useState<RTab>('flow'), [btab, setBtab] = useState<BTab>('explain'), [otab, setOtab] = useState<'out' | 'err'>('out'), [mtab, setMtab] = useState<'code' | RTab | BTab | 'out'>('code')
   const [ekey, setEkey] = useState(0), [fit, setFit] = useState(0), [msg, setMsg] = useState<string | null>(null), [confirm, setConfirm] = useState<null | (() => void)>(null), [drag, setDrag] = useState(false), [userFiles, setUserFiles] = useState<Session['userFiles']>(() => (kept ? kept.userFiles : loaded.userFiles ?? session.current?.userFiles ?? []))
   const [quiz, setQuiz] = useState(false), [answered, setAnswered] = useState<Record<number, 'true' | 'false'>>({}), [showFiles, setShowFiles] = useState(false), [undo, setUndo] = useState<string | null>(kept?.undo ?? null)
-  const [split, setSplit] = useState(42), [vsplit, setVsplit] = useState(62), [pp, setPp] = useState({ vars: true, out: true, map: true }), [wide, setWide] = useState(true)
+  const [split, setSplit] = useState(46), [vsplit, setVsplit] = useState(68), [pp, setPp] = useState({ vars: true, out: true, map: true }), [wide, setWide] = useState(true)
   const inputs = useRef<string[]>([]), runId = useRef(0), fileIn = useRef<HTMLInputElement>(null), dataIn = useRef<HTMLInputElement>(null)
 
   useEffect(() => { const f = () => setWide(window.innerWidth >= 1024); f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
@@ -176,9 +176,9 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
 
   const controls = (<div className="controls" data-testid="controls">
     <button className="btn-primary" onClick={run} disabled={running && !waiting && false} data-testid="run"><span aria-hidden="true">{running ? '↻' : '▶'}</span> {running ? 'Restart' : 'Run'}</button>
-    <button className="btn" onClick={() => go(0)} disabled={!steps.length} aria-label="First step"><span aria-hidden="true">⏮</span></button><button className="btn" onClick={() => go(cur - 1)} disabled={c <= 0} data-testid="prev"><span aria-hidden="true">◀ </span>Back</button>
+    <button className="btn stepjump" onClick={() => go(0)} disabled={!steps.length} aria-label="First step"><span aria-hidden="true">⏮</span></button><button className="btn" onClick={() => go(cur - 1)} disabled={c <= 0} data-testid="prev"><span aria-hidden="true">◀ </span>Back</button>
     <button className="btn" onClick={() => setPlay(p => !p)} disabled={!steps.length} aria-label={play ? 'Pause' : 'Play'} data-testid="play">{play ? '⏸ Pause' : '⏵ Play'}</button>
-    <button className="btn" onClick={() => go(cur + 1)} disabled={nextDisabled} data-testid="next">Next <span aria-hidden="true">▶</span></button><button className="btn" onClick={() => go(last)} disabled={!steps.length} aria-label="Last step"><span aria-hidden="true">⏭</span></button>
+    <button className="btn" onClick={() => go(cur + 1)} disabled={nextDisabled} data-testid="next">Next <span aria-hidden="true">▶</span></button><button className="btn stepjump" onClick={() => go(last)} disabled={!steps.length} aria-label="Last step"><span aria-hidden="true">⏭</span></button>
     <input type="range" min={0} max={Math.max(0, last)} value={c} onChange={e => go(+e.target.value)} disabled={!steps.length} aria-label="Step position" className="flex-1" style={{ minWidth: 80 }} />
     <span className="mono text-xs text-muted" data-testid="stepcount">{steps.length ? `step ${c + 1}/${steps.length}${running ? '+' : ''}` : '—'}</span>
     <select value={speed} onChange={e => setSpeed(+e.target.value)} aria-label="Playback speed" className="sel"><option value={1600}>slow</option><option value={900}>normal</option><option value={350}>fast</option></select>
