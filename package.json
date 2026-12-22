@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test:js": "node --import tsx --test tests/math.test.ts tests/derive.test.ts tests/curriculum.test.ts tests/tooling.test.ts tests/reliability.test.ts tests/content.test.ts tests/practice.test.ts tests/domains.test.ts tests/learn.test.ts tests/search.test.ts tests/contrast.test.ts tests/keys.test.ts",
+    "test:js": "node --import tsx --test tests/math.test.ts tests/derive.test.ts tests/curriculum.test.ts tests/tooling.test.ts tests/reliability.test.ts tests/content.test.ts tests/practice.test.ts tests/filename.test.ts tests/domains.test.ts tests/learn.test.ts tests/search.test.ts tests/contrast.test.ts tests/keys.test.ts",
     "test:py": "python3 -m unittest discover -s tests",
     "lint": "next lint",
     "setup:pyodide": "node scripts/setup_pyodide.mjs",
