@@ -1,6 +1,6 @@
 # Design system (as implemented)
 
-This documents what exists in code (`src/app/globals.css`, `src/app/shell.css`, `src/components/ui.tsx`). There is no Figma file (see `docs/UX_AUDIT.md`); if one is made later it should be generated from these tokens, not the reverse.
+This documents what exists in code (`src/app/globals.css`, `src/app/shell.css`, `src/components/ui.tsx`). A Figma file generated from these tokens: https://www.figma.com/design/bcAFejXyfkRrVieABmNM9L (variables with `var(--…)` code syntax, text styles, foundations specimen, Button and Status tag components). Code is the source of truth; Figma mirrors it. Limits: one variable mode on the current plan (light and dark are separate groups), proxy fonts, and only two components so far.
 
 ## Principles
 1. Structure carries information: hairline rules and spacing group content; boxes, shadows and badges are not used as decoration.

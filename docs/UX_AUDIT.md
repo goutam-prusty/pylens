@@ -8,8 +8,9 @@ Method and honesty notes first.
 - An independent audit by a separate reviewer agent that drove the running app with Playwright (1440×900 and 390×844, light and dark, real Pyodide and Monaco), saw screenshots, and reported findings without access to my hypotheses.
 - Playwright on Chromium (local) and Chromium, Firefox and WebKit (CI), axe-core, my own inspection of the running app.
 
-**Tools not used, and why**
-- **Figma:** the Figma plugin was listed but its connector needs an account sign-in (OAuth) that has not been granted in this session, so no Figma file exists. This document and `docs/DESIGN_SYSTEM.md` describe the system that is implemented in code; nothing here claims a Figma file.
+**Figma (used after you connected it):** a Figma file was generated from the implemented tokens and components (see `docs/DESIGN_SYSTEM.md`): 26 colour variables (light and dark groups), 10 layout variables with code syntax, 8 text styles, a foundations specimen, and Button and Status-tag component sets bound to those variables. The starter plan allows only one variable mode, so light and dark are separate groups, not modes. Figma has no system fonts, so Inter, Source Serif 4 and JetBrains Mono stand in. **Screens were not redesigned in Figma**; design decisions were made against the running app, and the Figma file records the system that exists in code.
+
+**Not used or not available**
 - Other enabled skills (`design:*`, `design-skills:accessibility-audit`, journey-mapping and so on) were not each run separately; the audit relied on the critique skill plus automated and manual checks. No screen reader, real Safari or real device was used.
 
 **Product posture (design-critique framework).** The workbench is a *sovereign* application (long sessions, dense, keyboard-first); the home, Learn, Reference and Ecosystem are *transient* (find, read, leave). The audit's main failure pattern was the workbench acting like a transient page on phones and like a toolbar of equal-weight buttons on desktop.
