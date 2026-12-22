@@ -20,7 +20,7 @@ export default async function ExamplePage({ params }: { params: Promise<{ id: st
       <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 16 }}><Tag kind="neutral">{e.level}</Tag>{e.concepts.map(c => <Tag key={c} kind="neutral">{c}</Tag>)}</p></header>
     {e.expectError && <div className="callout warn" style={{ marginTop: 18 }}><p>This program ends with a <code>{e.expectError}</code> on purpose. The Error Inspector explains it when you run it.</p></div>}
     {e.note && <div className="callout" style={{ marginTop: 18 }}><p>{e.note}</p></div>}
-    <p style={{ display: 'flex', gap: 10, margin: '22px 0 0', flexWrap: 'wrap' }}><OpenBtn spec={{ kind: 'example', id: e.id }} className="btn-primary btn-lg" testid={`ex-${e.id}`}>Run and step through</OpenBtn></p>
+    <p style={{ display: 'flex', gap: 10, margin: '22px 0 0', flexWrap: 'wrap' }}><OpenBtn spec={{ kind: 'example', id: e.id }} className="btn-primary btn-lg" testid={`ex-${e.id}`}>Open in workbench</OpenBtn></p>
     <CodeBlock code={e.code} title={`${e.id}.py`} lines label={`Source of ${e.title}`} />
     {e.inputs && <p className="small muted">This program calls <code>input()</code>; the workbench answers with {e.inputs.map(i => `“${i}”`).join(', ')} so you can watch it run.</p>}
     {e.datasets?.length ? <p className="small muted">Uses sample data: {e.datasets.map(d => <code key={d}>{d}</code>).reduce<React.ReactNode[]>((a, c, i) => (i ? [...a, ', ', c] : [c]), [])}. It is loaded for you.</p> : null}

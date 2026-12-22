@@ -14,7 +14,7 @@ a:hover { text-decoration-thickness: 2px; }
 .skip:focus { top: 10px; }
 
 /* ---------- header ---------- */
-.hdr { position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.hdr { position: sticky; top: 0; z-index: 50; background: var(--bg); border-bottom: 1px solid var(--line); } /* no backdrop-filter here: it would make the header the containing block of the fixed mobile menu */
 .hdr-in { display: flex; align-items: center; gap: 8px; height: 56px; max-width: var(--maxw); margin: 0 auto; padding: 0 var(--gut); }
 .hdr.wide .hdr-in { max-width: none; height: 48px; }
 .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; font-family: var(--serif); font-weight: 700; font-size: 21px; letter-spacing: -.02em; margin-right: 18px; }
@@ -188,3 +188,4 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 
 .rows li[id] { scroll-margin-top: 72px; }
 @media (max-width: 640px) { .controls { gap: 4px; } .controls .btn, .controls .btn-primary { padding-left: 8px; padding-right: 8px; } .controls .btn span[aria-hidden] { display: none; } .controls .stepjump span[aria-hidden], .controls .btn-primary span[aria-hidden] { display: inline; } .controls input[type=range] { flex: 1 1 120px; } }
+@media (max-width: 640px) { .mobile .tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); } .mobile .tabs button { min-height: 40px; } }

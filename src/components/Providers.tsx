@@ -1,6 +1,7 @@
 'use client'
 /** App-wide state that must outlive any single page: settings, the user's work-in-progress, the "open in workbench" action
  *  (with protection for unsaved edits), the search palette and the settings dialog. */
+import { demoName } from '@/lib/filename'
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { Dialog, RadioGroup } from './ui'
@@ -28,7 +29,7 @@ export const useApp = () => { const c = useContext(Ctx); if (!c) throw new Error
 export function makeLoaded(spec: OpenSpec, nonce: number): Loaded | null {
   if (spec.kind === 'new') return { code: STARTER, name: 'untitled.py', nonce }
   if (spec.kind === 'code') return { code: spec.code, name: spec.name, nonce }
-  if (spec.kind === 'example') { const e = BY_ID.get(spec.id); return e ? { code: e.code, name: e.id + '.py', example: e, nonce } : null }
+  if (spec.kind === 'example') { const e = BY_ID.get(spec.id); return e ? { code: e.code, name: demoName(e.id), example: e, nonce } : null }
   if (spec.kind === 'exercise') { const x = EXERCISES.find(e => e.id === spec.id); return x ? { code: x.starter, name: 'solution.py', exercise: x, nonce } : null }
   if (spec.kind === 'project') { const p = PROJECTS.find(e => e.id === spec.id); if (!p) return null; const main = p.files.find(f => f.name === p.main)!; return { code: main.text, name: main.name, project: p, modules: p.files.filter(f => f !== main).map(f => ({ ...f })), nonce } }
   if (spec.kind === 'saved') { const p = getProject(spec.id); if (!p) return null; const main = p.files.find(f => f.name === p.main) ?? p.files[0]; return { code: main.text, name: main.name, modules: p.files.filter(f => f !== main), userFiles: p.data, savedId: p.id, nonce } }

@@ -73,6 +73,7 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   const report = useMemo(() => (topErr ? explainError(topErr, code, steps, d?.info ?? [], gi) : null), [topErr, code, steps, d, gi])
   const errNode = errStep != null && d ? d.info[errStep].node : null
   useEffect(() => { if (report && (done || synErr)) setOtab('err') }, [report?.type, done, synErr]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (done || synErr) setMtab(m => (m === 'flow' ? 'out' : m)) }, [done, synErr]) // on a phone, show the result of a run, not the diagram
 
   const pending = quiz && !!s && !!inf && gi?.node.get(inf.node)?.kind === 'if' && !!steps[c + 1] && !answered[c] && c === cur && !running
   const x = useMemo(() => (s && inf && d ? explainStep({ steps, info: d.info, gi, i: c, level, out: done?.out ?? liveOut(done, waiting), ins: done?.ins ?? [] }) : null), [s, inf, d, gi, c, level, steps, done, waiting])
@@ -134,6 +135,10 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
   }
   const applyFix = (line: number, text: string) => { setUndo(code); const L = code.split('\n'); L[line - 1] = text; setCode(L.join('\n')); reset(); setMsg('Change applied. Use “Undo change” to go back.') }
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(t) }, [msg])
+  useEffect(() => { document.querySelector('.wb.mobile [role=tab][aria-selected=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }) }, [mtab]) // keep the active tab visible in the scrolling strip
+  const runRef = useRef(run); runRef.current = run
+  useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === 'Enter') { e.preventDefault(); void runRef.current() } }  // documented on /about; works inside the editor too
+    window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true) }, [])
   useEffect(() => { const k = (e: KeyboardEvent) => { if (!isShortcut(e)) return
     if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1) } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1) } else if (e.key === ' ') { e.preventDefault(); setPlay(p => !p) } else if (e.key === 'Escape' && pres) setPres(false) }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [cur, go, pres, setPres])
@@ -170,12 +175,12 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
     timeline: d && gi ? <Timeline steps={steps} info={d.info} gi={gi} cur={c} onPick={go} /> : <Empty t="The timeline fills in as the program runs." /> }
   const outPanel = otab === 'out' ? (<div><Console out={outText} upto={waiting && c === last ? outText.length : s ? Math.min(s.out, outText.length || s.out) : 0} prevUpto={steps[c - 1]?.out ?? 0} ins={done?.ins ?? []} waiting={waiting && c === last ? waiting : null} onSubmit={submit} supported={runner.inputSupported} />
     {figs.filter(f => f.step <= c || (!!done && c === last)).map((f, i) => <figure key={i} className="fig"><img src={'data:image/png;base64,' + f.png} alt={f.alt || f.title || 'Matplotlib figure'} /><figcaption>Rendered by real Matplotlib{f.title ? ` · ${f.title}` : ''}</figcaption></figure>)}</div>)
-    : <ErrorInspector r={report} lint={an && an.ok ? an.lint : []} code={code} onApply={applyFix} />
+    : <>{topErr?.file && modules.some(f => f.name === topErr.file) && <p className="p-2" style={{ margin: 0 }}><button className="btn" data-testid="goto-error-file" onClick={() => { setActive(topErr.file!); setMtab('code') }}>Open {topErr.file}, line {topErr.fileLine}</button></p>}<ErrorInspector r={report} lint={an && an.ok ? an.lint : []} code={code} onApply={applyFix} /></>
   const tabs = (base: string, label: string, items: [string, string, boolean?][], v: string, set: (x: never) => void) => <Tabs idBase={base} label={label} items={items.map(([id, l, b]) => ({ id, label: l, badge: b }))} value={v} onChange={set as never} />
   const panelOf = (base: string, id: string, cls: string, children: React.ReactNode) => <div role="tabpanel" id={`${base}-panel-${id}`} aria-labelledby={`${base}-tab-${id}`} className={cls} tabIndex={0}>{children}</div>
 
   const controls = (<div className="controls" data-testid="controls">
-    <button className="btn-primary" onClick={run} disabled={running && !waiting && false} data-testid="run"><span aria-hidden="true">{running ? '↻' : '▶'}</span> {running ? 'Restart' : 'Run'}</button>
+    <button className="btn-primary" onClick={run} disabled={running && !waiting && false} data-testid="run" aria-keyshortcuts="Control+Enter Meta+Enter" title="Run (Ctrl/⌘ Enter)"><span aria-hidden="true">{running ? '↻' : '▶'}</span> {running ? 'Restart' : 'Run'}</button>
     <button className="btn stepjump" onClick={() => go(0)} disabled={!steps.length} aria-label="First step"><span aria-hidden="true">⏮</span></button><button className="btn" onClick={() => go(cur - 1)} disabled={c <= 0} data-testid="prev"><span aria-hidden="true">◀ </span>Back</button>
     <button className="btn" onClick={() => setPlay(p => !p)} disabled={!steps.length} aria-label={play ? 'Pause' : 'Play'} data-testid="play">{play ? '⏸ Pause' : '⏵ Play'}</button>
     <button className="btn" onClick={() => go(cur + 1)} disabled={nextDisabled} data-testid="next">Next <span aria-hidden="true">▶</span></button><button className="btn stepjump" onClick={() => go(last)} disabled={!steps.length} aria-label="Last step"><span aria-hidden="true">⏭</span></button>
@@ -193,7 +198,7 @@ export default function Workbench({ loaded, session, dark, pres, setPres, level,
       <MenuItem onClick={askAdd}>Add a Python file…</MenuItem><MenuItem onClick={askRename}>Rename {active}…</MenuItem>
       <MenuItem onClick={() => makeRunFile(active)} disabled={onMain}>Make {onMain ? 'this' : active} the file that runs</MenuItem><MenuItem onClick={() => setDelDlg(active)} disabled={onMain}>Delete {onMain ? 'file' : active}…</MenuItem><MenuItem onClick={download}>Download {active}</MenuItem><hr />
       <MenuItem onClick={() => guard(() => { setCode(base); setModules(baseModules); reset() })} disabled={!dirty}>Reset to original</MenuItem>
-      <MenuItem onClick={() => guard(() => loadText(STARTER, 'untitled.py'))}>Clear everything</MenuItem><MenuItem onClick={() => app.open({ kind: 'new' })}>New program</MenuItem><MenuItem onClick={() => router.push('/projects')}>Saved work…</MenuItem></Menu>
+      <MenuItem onClick={() => guard(() => loadText(STARTER, 'untitled.py'))}>Clear everything</MenuItem><MenuItem onClick={() => app.open({ kind: 'new' })}>New program</MenuItem><MenuItem onClick={() => router.push('/projects')}>Saved work…</MenuItem><MenuItem onClick={() => router.push('/examples')}>Browse examples…</MenuItem></Menu>
     {undo !== null && <button className="btn" onClick={() => { setCode(undo); setUndo(null); reset() }}>Undo change</button>}
     <span className="mono truncate text-sm text-muted" data-testid="filename">{name}{dirty ? ' • edited' : ''}</span>
     <span className="ml-auto flex items-center gap-2 text-xs text-muted">{status ? <span className="status" role="status" data-testid="status">{status}</span> : <span className="runtime ok"><i aria-hidden="true" /> Python runs in your browser</span>}
@@ -253,7 +258,7 @@ function NameDialog({ d, onClose }: { d: { title: string; initial: string; label
   const submit = () => { setTouched(true); if (!err) { d.go(v.trim()); onClose() } }
   return (<Dialog title={d.title} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn-primary" onClick={submit}>{d.ok}</button></>}>
     <form onSubmit={e => { e.preventDefault(); submit() }}><div className="field"><label htmlFor="nm">{d.label}</label>
-      <input id="nm" className="inp" value={v} onChange={e => { setV(e.target.value); setTouched(true) }} aria-invalid={!!shown} aria-describedby="nm-err" data-autofocus autoComplete="off" spellCheck={false} /><span id="nm-err" className="hint" role="alert" style={{ color: 'var(--bad)' }}>{shown}</span></div></form></Dialog>)
+      <input id="nm" className="inp" value={v} onChange={e => { setV(e.target.value); setTouched(true) }} aria-invalid={!!shown} aria-describedby="nm-err" data-autofocus onFocus={e => e.currentTarget.select()} autoComplete="off" spellCheck={false} /><span id="nm-err" className="hint" role="alert" style={{ color: 'var(--bad)' }}>{shown}</span></div></form></Dialog>)
 }
 const Empty = ({ t }: { t: string }) => <div className="p-4 text-sm text-muted">{t}</div>
 function liveOut(done: Done | null, w: InputReq | null) { return done?.out ?? w?.out ?? '' }

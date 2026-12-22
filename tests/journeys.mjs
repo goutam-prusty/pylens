@@ -129,4 +129,18 @@ await test('review fixes: clear-data asks first, presentation mode cannot trap n
   await p.click('[data-testid=add-file]'); await p.fill('#nm', 'm2.py'); await p.click('[role=dialog] >> text=Add file'); await p.click('[data-testid=file-menu]'); await p.click('[role=menuitem]:has-text("file that runs")'); ok(await textHas(p, '[data-testid=filename]', /edited/), 'swapping the run file leaves the project marked as edited')
 })
 
+await test('audit fixes: phone menu shows every destination, phone Run shows the result, Ctrl+Enter runs, error file is one click away, readable demo names', async () => {
+  const m = await newPage({ viewport: { width: 390, height: 844 } }); await m.click('.menu-btn')
+  const vis = await m.evaluate(() => [...document.querySelectorAll('#mnav a')].map(a => { const r = a.getBoundingClientRect(); return { t: a.textContent, ok: r.height >= 40 && r.bottom <= innerHeight } }))
+  ok(vis.length >= 7 && vis.every(v => v.ok), 'all ' + vis.length + ' mobile menu links are visible and tall enough: ' + vis.filter(v => !v.ok).map(v => v.t).join(','))
+  await m.goto(new URL(m.url()).origin + '/workbench?example=py-hello'); await editorReady(m); await run(m)
+  ok(await m.evaluate(() => { const t = document.querySelector('[role=tab][aria-selected=true]'); return /Output|Console/i.test(t?.textContent ?? '') }), 'after Run on a phone the Output tab is showing')
+  const p = await newPage(); await newBlank(p); await setCode(p, 'print("kb run")\n'); await p.locator('.monaco-editor').first().click(); await p.keyboard.press('Control+Enter')
+  await p.waitForFunction(() => /kb run/.test(document.querySelector('[data-testid=console]')?.textContent ?? ''), null, { timeout: 60000 }); ok(true, 'Ctrl+Enter runs from inside the editor')
+  await p.click('[data-testid=add-file]'); ok(await p.evaluate(() => { const i = document.querySelector('#nm'); return i.selectionStart === 0 && i.selectionEnd === i.value.length }), 'the default file name is selected so typing replaces it'); await p.fill('#nm', 'helper.py'); await p.click('[role=dialog] >> text=Add file')
+  await p.click('[data-testid="ftab-helper.py"] >> nth=0').catch(() => {}); await setCode(p, 'def f():\n    return 1 / 0\n'); await p.click('[data-testid="ftab-untitled.py"]'); await setCode(p, 'from helper import f\nf()\n'); await runErr(p)
+  await errPanel(p); await p.click('[data-testid=goto-error-file]'); ok(await textHas(p, '[data-testid=filename]', /helper\.py/) || await p.locator('[data-testid="ftab-helper.py"][aria-selected=true], [data-testid="ftab-helper.py"] [aria-selected=true]').count() > 0, 'one click opens the file the error came from')
+  await p.goto(new URL(p.url()).origin + '/reference/pat-enumerate-not-range-len'); await p.click('text=Open in workbench'); await editorReady(p); { const fn = await p.innerText('[data-testid=filename]'); ok(/enumerate_not_range_len_demo\.py/.test(fn) && !/pat-/.test(fn), 'file is named for the idea, not the internal id: ' + fn) }
+})
+
 await finish()
