@@ -33,6 +33,6 @@ Dialog (focus trap, stacking counter, Escape), Menu (roving focus, returns focus
 One breakpoint family: ≤760px stacks the Learn/Work modes and persona lists; ≤700px wraps tables; ≤640px switches the workbench to a single column with section tabs and tighter controls. The mobile menu is a full-height sheet.
 
 ## Known debt (honest)
-- Two stylesheet layers: `globals.css` (older workbench rules) and `shell.css` (the newer shell). `shell.css` overrides some `globals.css` rules (for example the primary button). They should be merged into one token-driven file; this is not done.
+- Resolved: `globals.css` is tokens and base only; `shell.css` is the single component layer (see `docs/WORKBENCH.md`). Previously two layers: `globals.css` (older workbench rules) and `shell.css` (the newer shell). `shell.css` overrides some `globals.css` rules (for example the primary button). They should be merged into one token-driven file; this is not done.
 - The workbench still uses a few rounded chips and the amber `btn-primary` rules in the legacy layer for some controls.
 - No visual-regression tooling; screenshots in `docs/screens/` are manual.

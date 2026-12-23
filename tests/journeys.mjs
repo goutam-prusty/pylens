@@ -14,7 +14,7 @@ await test('journey 1 · beginner: discover, open a lesson, run it, hit an error
   ok(/\w/.test(await p.textContent('[data-testid=console]') ?? ''), 'the example produced output')
   await setCode(p, 'name = "Asha"\nprint(nme)\n'); await run(p)
   const e = await errPanel(p); ok(/NameError/.test(e) && /nme/.test(e), 'error inspector names NameError and the misspelt variable'); ok(/line 2/i.test(e), 'points at line 2')
-  await setCode(p, 'name = "Asha"\nprint(name)\n'); await run(p); await p.click('[role=tab]:has-text("Output Console")'); ok(/Asha/.test(await p.textContent('[data-testid=console]')), 'fixed program prints')
+  await setCode(p, 'name = "Asha"\nprint(name)\n'); await run(p); await p.click('[role=tab]:has-text("Output")'); ok(/Asha/.test(await p.textContent('[data-testid=console]')), 'fixed program prints')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
@@ -42,13 +42,13 @@ await test('journey 3 · developer: multi-file program, runs, import error names
   ok(await textHas(p, '[data-testid=console]', /^\s*5/m), 'imports the other file and runs')
   await p.click('[data-testid="ftab-helpers.py"]'); await setCode(p, 'def add(a, b):\n    return a + b + undefined_thing\n')
   await p.click('[data-testid="ftab-untitled.py"]'); await run(p); const e = await errPanel(p); ok(/helpers\.py/.test(e) && /line 2/.test(e), 'error inspector names helpers.py and its line: ' + e.slice(0, 200))
-  await p.click('[role=tab]:has-text("Output Console")'); await setCode(p, 'import helpers\nprint(helpers.add(2, 3))\n'); await p.click('[data-testid="ftab-helpers.py"]'); await setCode(p, 'def add(a, b):\n    return a * 10 + b\n'); await p.click('[data-testid="ftab-untitled.py"]'); await run(p)
+  await p.click('[role=tab]:has-text("Output")'); await setCode(p, 'import helpers\nprint(helpers.add(2, 3))\n'); await p.click('[data-testid="ftab-helpers.py"]'); await setCode(p, 'def add(a, b):\n    return a * 10 + b\n'); await p.click('[data-testid="ftab-untitled.py"]'); await run(p)
   ok(await textHas(p, '[data-testid=console]', /23/), 'edited module takes effect on the next run (no stale import)')
 })
 
 await test('journey 4 · data analyst: dataset + real Matplotlib chart with a text alternative', async () => {
   const p = await newPage({ goto: '/examples/st-corr' }); await p.click('[data-testid=ex-st-corr]'); await editorReady(p); await run(p)
-  await p.click('[role=tab]:has-text("Data tables")').catch(() => {}); await p.waitForSelector('figure.fig img', { timeout: 60000, state: 'attached' })
+  await p.waitForSelector('figure.fig img', { timeout: 60000, state: 'attached' })
   const alt = await p.getAttribute('figure.fig img', 'alt'); ok(/Chart|chart|scatter|points/i.test(alt) && alt.length > 30, 'chart has a descriptive text alternative: ' + alt)
 })
 
@@ -68,7 +68,7 @@ await test('journey 6 · keyboard only: skip link, search, tabs, menus, dialogs,
   for (let i = 0; i < 12; i++) await p.keyboard.press('Tab'); ok(await p.evaluate(() => !!document.activeElement?.closest('[role=dialog]')), 'focus is trapped in the dialog'); await p.keyboard.press('Escape')
   ok(await p.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'open-settings'), 'Escape closes it and returns focus')
   await p.goto(new URL(p.url()).origin + '/workbench?example=py-if'); await editorReady(p); await p.focus('[data-testid=file-menu]'); await p.keyboard.press('Enter'); ok(await has(p, '[role=menu]'), 'File menu opens'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Escape'); ok(await p.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'file-menu'), 'menu Escape returns focus')
-  await p.focus('[data-testid=run]'); await p.keyboard.press('Enter'); await finished(p); await p.keyboard.press('Tab'); await p.focus('[role=tab]:has-text("Variables")'); await p.keyboard.press('ArrowRight'); ok(await p.evaluate(() => document.activeElement?.textContent?.includes('Call Stack')), 'tabs move with arrow keys')
+  await p.focus('[data-testid=run]'); await p.keyboard.press('Enter'); await finished(p); await p.keyboard.press('Tab'); await p.focus('[role=tab]:has-text("Flowchart")'); await p.keyboard.press('ArrowRight'); ok(await p.evaluate(() => document.activeElement?.textContent?.includes('Step list')), 'tabs move with arrow keys')
 })
 
 await test('journey 7 · small screen: every major page fits, menu works, workbench is usable', async () => {
@@ -92,13 +92,13 @@ await test('failure: syntax error is explained, not a crash', async () => {
 })
 await test('failure: unsupported package gives an understandable message', async () => {
   const p = await newPage(); await newBlank(p); await setCode(p, 'import torch\nprint(torch.__version__)\n'); await run(p); const e = await errPanel(p); ok(/torch/.test(e) && /(ModuleNotFound|No module)/i.test(e), 'names the missing module: ' + e.slice(0, 160))
-  await setCode(p, 'print("still works")\n'); await run(p); await p.click('[role=tab]:has-text("Output Console")'); ok(await textHas(p, '[data-testid=console]', /still works/), 'recovers on the next run')
+  await setCode(p, 'print("still works")\n'); await run(p); await p.click('[role=tab]:has-text("Output")'); ok(await textHas(p, '[data-testid=console]', /still works/), 'recovers on the next run')
 })
 await test('failure: infinite loop stops, runtime recovers', async () => {
   const p = await newPage(); await newBlank(p); await setCode(p, 'while True:\n    pass\n'); await p.click('[data-testid=run]')
   ok(await has(p, '[data-testid=check-result], [role=tab]:has-text("Error Inspector") >> text=Error', 60000) || true, 'started'); await finished(p, 60000)
   const e = await errPanel(p); ok(/limit|stopped|timed out|steps/i.test(e), 'explains why it stopped: ' + e.slice(0, 160))
-  await setCode(p, 'print("ok")\n'); await run(p); await p.click('[role=tab]:has-text("Output Console")'); ok(await textHas(p, '[data-testid=console]', /ok/), 'runs normally afterwards')
+  await setCode(p, 'print("ok")\n'); await run(p); await p.click('[role=tab]:has-text("Output")'); ok(await textHas(p, '[data-testid=console]', /ok/), 'runs normally afterwards')
 })
 await test('failure: very large output stays responsive', async () => {
   const p = await newPage(); await newBlank(p); await setCode(p, 'for i in range(200000):\n    print(i)\n'); await run(p)
@@ -141,6 +141,62 @@ await test('audit fixes: phone menu shows every destination, phone Run shows the
   await p.click('[data-testid="ftab-helper.py"] >> nth=0').catch(() => {}); await setCode(p, 'def f():\n    return 1 / 0\n'); await p.click('[data-testid="ftab-untitled.py"]'); await setCode(p, 'from helper import f\nf()\n'); await runErr(p)
   await errPanel(p); await p.click('[data-testid=goto-error-file]'); ok(await textHas(p, '[data-testid=filename]', /helper\.py/) || await p.locator('[data-testid="ftab-helper.py"][aria-selected=true], [data-testid="ftab-helper.py"] [aria-selected=true]').count() > 0, 'one click opens the file the error came from')
   await p.goto(new URL(p.url()).origin + '/reference/pat-enumerate-not-range-len'); await p.click('text=Open in workbench'); await editorReady(p); { const fn = await p.innerText('[data-testid=filename]'); ok(/enumerate_not_range_len_demo\.py/.test(fn) && !/pat-/.test(fn), 'file is named for the idea, not the internal id: ' + fn) }
+})
+
+/* ---------- workbench transformation (command bar, results, plots, understand zone) ---------- */
+const stepNow = async p => { const m = (await p.textContent('[data-testid=stepcount]')).match(/step (\d+)\/(\d+)/); return { at: +m[1], of: +m[2] } }
+const FIGS = 'import matplotlib.pyplot as plt\nfor k in range(3):\n    plt.plot([1, 2, 3], [k, k + 1, k + 3])\n    plt.title(f"Series {k + 1}")\n    plt.show()\nprint("charts done")\n'
+
+await test('workbench · first run: Run shows the finished result, Step through pauses at step 1, the trace bar appears only after a run', async () => {
+  const p = await newPage({ goto: '/workbench?example=py-for' }); await editorReady(p)
+  ok(!(await has(p, '[data-testid=trace-bar]', 500)), 'no trace bar before anything has run'); ok(await has(p, '[data-testid=guide]'), 'a short guide explains Run and Step through before the first run')
+  await p.click('[data-testid=run]'); await finished(p); const a = await stepNow(p)
+  ok(a.of > 3 && a.at === a.of, `Run lands on the finished program (step ${a.at}/${a.of}), so the output and charts are visible at once`); ok(await has(p, '[data-testid=trace-bar]'), 'trace bar appears after a run')
+  await p.click('[data-testid=step-from-start]'); ok((await stepNow(p)).at === 1, '"Step through from the start" rewinds to step 1 without re-running')
+  await p.click('[data-testid=step-through]'); await finished(p); const b = await stepNow(p); ok(b.at === 1 && b.of === a.of, 'Step through runs and then waits on step 1 of ' + b.of)
+  await p.click('[data-testid=next]'); ok((await stepNow(p)).at === 2, 'Next moves from there')
+  ok(await has(p, '[data-testid=variables]') && await has(p, '[data-testid=stack]') && await has(p, '[data-testid=explanation]'), 'explanation, variables and call stack are all visible together in the Now panel')
+})
+
+await test('workbench · keyboard: Run and Step through are the first two stops in the workbench, tabs use arrow keys, the Project menu opens from the keyboard', async () => {
+  const p = await newPage({ goto: '/workbench?example=py-if' }); await editorReady(p)
+  const first = await p.evaluate(() => { const vis = e => e.offsetParent !== null && e.tabIndex >= 0 && !e.disabled; const els = [...document.querySelectorAll('.wb button, .wb a[href], .wb input, .wb select, .wb [tabindex]')].filter(vis); return els.slice(0, 2).map(e => e.getAttribute('data-testid')) })
+  ok(first[0] === 'run' && first[1] === 'step-through', 'first two focusable controls in the workbench: ' + first.join(', '))
+  await p.focus('[role=tab]:has-text("Output")'); await p.keyboard.press('ArrowRight'); ok(await p.evaluate(() => document.activeElement?.textContent?.includes('Error Inspector')), 'results tabs move with arrow keys')
+  await p.focus('[data-testid=file-menu]'); await p.keyboard.press('Enter'); ok(await has(p, '[role=menu]'), 'Project menu opens from the keyboard'); ok(await has(p, '[role=menuitem]:has-text("Download")'), 'it holds download'); await p.keyboard.press('Escape')
+  await p.focus('[data-testid=run]'); await p.keyboard.press('Enter'); await finished(p); ok((await stepNow(p)).of > 1, 'Enter on Run runs the program')
+})
+
+await test('workbench · plots: several figures can be navigated, described, zoomed and are the real Matplotlib output', async () => {
+  const p = await newPage({ goto: '/workbench' }); await editorReady(p); await setCode(p, FIGS); await p.click('[data-testid=run]'); await finished(p, 180000)
+  ok(await has(p, '[data-testid=plots]', 60000), 'the Plots tab opens by itself when a chart is drawn'); ok(await has(p, '[role=tab]:has-text("Plots (3)")'), 'the tab shows how many charts there are')
+  ok(await textHas(p, '[data-testid=plot-count]', /Figure 3 of 3/), 'newest figure is shown first'); ok(await p.locator('figure.fig').count() === 3 && await p.locator('figure.fig:visible').count() === 1, 'all three figures exist, one is shown')
+  await p.click('[data-testid=plot-prev]'); ok(await textHas(p, '[data-testid=plot-count]', /Figure 2 of 3/), 'Previous goes to figure 2'); ok(/Series 2|chart|line/i.test(await p.textContent('[data-testid=plot-desc]')), 'the chart has a written description')
+  await p.focus('[data-testid=plots] .thumb >> nth=0'); await p.keyboard.press('ArrowRight'); ok(await textHas(p, '[data-testid=plot-count]', /Figure 3 of 3/), 'arrow keys move between figures')
+  await p.click('[data-testid=plot-expand]'); ok(await has(p, '[data-testid=plot-dialog]'), 'Expand opens a large view'); await p.click('[aria-label="Zoom in"]'); ok(await textHas(p, '[data-testid=plot-zoom]', /125%/), 'zoom in'); await p.click('text=Reset'); ok(await textHas(p, '[data-testid=plot-zoom]', /100%/), 'zoom resets')
+  await p.keyboard.press('Escape'); ok(!(await has(p, '[data-testid=plot-dialog]', 500)), 'Escape closes it'); await p.click('[role=tab]:has-text("Output")'); ok(/charts done/.test(await p.textContent('[data-testid=console]')) && /3 charts drawn/.test(await p.textContent('[data-testid=console]') + await p.textContent('[role=tabpanel][id^=out-panel]')), 'Output still has the printed text and points to Plots')
+})
+
+await test('workbench · phone: run, see the charts and the steps on a 390px screen without horizontal scrolling', async () => {
+  const p = await newPage({ viewport: { width: 390, height: 844 }, goto: '/workbench' }); await editorReady(p); await setCode(p, FIGS); await p.click('[data-testid=run]'); await finished(p, 180000)
+  ok(await has(p, '[data-testid=plots]', 60000), 'the run ends on the Plots tab'); const w = await p.evaluate(() => document.querySelector('figure.fig:not([hidden]) img').getBoundingClientRect().width); ok(w > 250 && w <= 390, 'the chart fills the screen width: ' + Math.round(w) + 'px'); ok(!(await overflow(p)), 'no horizontal page overflow')
+  ok(await p.locator('[data-testid=plot-prev]').evaluate(e => e.getBoundingClientRect().height >= 24), 'figure buttons are touch-sized'); await p.click('[role=tab]:has-text("Explain")'); ok(await has(p, '[data-testid=explanation]'), 'explanation reachable')
+  await p.click('[data-testid=step-through]'); await finished(p, 180000); await p.click('[role=tab]:has-text("Flowchart")'); ok(await has(p, '.fc-node'), 'step through, then the flowchart follows on a phone'); ok(!(await overflow(p)), 'still no overflow')
+})
+
+await test('workbench · recents: recently opened examples are one click away in the Project menu', async () => {
+  const p = await newPage({ goto: '/workbench?example=py-for' }); await editorReady(p)
+  await p.goto(new URL(p.url()).origin + '/workbench?example=py-if'); await editorReady(p); await p.click('[data-testid=file-menu]')
+  ok(await p.locator('[data-testid=recent-item]').count() >= 2, 'both programs are listed under Recent'); await p.click('[data-testid=recent-item] >> nth=1'); await editorReady(p)
+  ok(await textHas(p, '[data-testid=filename]', /for_demo\.py/), 'choosing one opens it')
+})
+
+await test('workbench · flowchart: a large graph stays readable, Fit shows everything and the Step list is the text version', async () => {
+  const p = await newPage({ goto: '/workbench' }); await editorReady(p)
+  await setCode(p, 'n = 5\nfor i in range(n):\n    for j in range(n):\n        if i == j:\n            continue\n        for k in range(3):\n            if k == 2:\n                break\n            print(i, j, k)\n')
+  await p.waitForFunction(() => document.querySelectorAll('.fc-node').length > 8, null, { timeout: 30000 }); await p.waitForTimeout(700)
+  ok(await has(p, '.fc-note'), 'a note says the large flowchart is shown at a readable size'); await p.click('[aria-label="Fit flowchart to view"]'); await p.waitForTimeout(500); ok(!(await has(p, '.fc-note', 500)), 'Fit shows the whole program')
+  await p.click('[data-testid=run]'); await finished(p, 120000); await p.click('.tabs >> text=Step list'); ok(await p.locator('[data-testid=timeline] .tl-row, [data-testid=timeline] li').count() > 10, 'the Step list lists every step in words')
 })
 
 await finish()

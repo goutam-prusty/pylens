@@ -108,7 +108,7 @@ await test('loops: iteration counter, header revisits, loop-back edges', async (
   await p.click('[aria-label="First step"]'); let found = false
   for (let i = 0; i < 25 && !found; i++) { await p.click('[data-testid=next]'); found = /Round 3/.test(await p.textContent('[data-testid=explanation]')) }
   ok(found, 'explanation announces "Round 3 of the loop"')
-  await p.click('.tabs >> text=Execution Map'); ok(await textHas(p, '[data-testid=execmap]', /round 3/i), 'execution map shows loop round 3')
+  await p.click('.tabs >> text=Path'); ok(await textHas(p, '[data-testid=execmap]', /round 3/i), 'execution map shows loop round 3')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
@@ -128,7 +128,7 @@ await test('nested loops, while/break, recursion (call stack grows and shrinks)'
   const p = await newPage(); await openExample(p, 'py-nested-loops'); await runIt(p); ok(/9\b/.test(await p.textContent('[data-testid=console]')), 'nested loops print 9')
   await openOther(p, 'py-while'); await runIt(p); ok(/Done with n = 1/.test(await p.textContent('[data-testid=console]')), 'while/break output')
   await openOther(p, 'py-recursion'); await runIt(p); const n = +(await p.textContent('[data-testid=stepcount]')).match(/\/(\d+)/)[1]; let maxDepth = 0
-  await p.click('[aria-label="First step"]'); await p.click('text=Call Stack')
+  await p.click('[aria-label="First step"]')
   for (let i = 0; i < n; i++) { maxDepth = Math.max(maxDepth, await p.locator('[data-testid=stack] li').count()); if (i < n - 1) await p.click('[data-testid=next]') }
   ok(maxDepth === 5, 'call stack reaches depth 5 (global + fact(4..1)): ' + maxDepth); ok(/24/.test(await p.textContent('[data-testid=console]')), 'fact(4) = 24')
   ok((await p.locator('.fc-scope').count()) === 1, 'function drawn in its own scope box'); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
@@ -136,8 +136,8 @@ await test('nested loops, while/break, recursion (call stack grows and shrinks)'
 async function openOther(p, id) { await goHome(p); await toList(p, 'examples'); await p.click(`[data-testid=ex-${id}]`); await p.waitForSelector('[data-testid=controls]') }
 
 await test('aliasing: both names reference one list; memory panel shows mutation', async () => {
-  const p = await newPage(); await openExample(p, 'py-alias'); await runIt(p); await p.click('[aria-label="Last step"]'); await p.click('text=Memory & Objects')
-  const txt = await p.textContent('.wb'); ok(/mutable/.test(txt), 'objects labelled mutable'); await p.click('text=Variables')
+  const p = await newPage(); await openExample(p, 'py-alias'); await runIt(p); await p.click('[aria-label="Last step"]'); await p.click('.tabs >> text=Memory')
+  const txt = await p.textContent('.wb'); ok(/mutable/.test(txt), 'objects labelled mutable')
   const vars = await p.textContent('[data-testid=variables]'); ok(/\[1, 2, 3, 4\]/.test(vars), 'list shows appended 4')
   ok(/Same object: True/.test(await p.textContent('[data-testid=console]')), 'a is b → True'); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
@@ -158,7 +158,7 @@ await test('runtime error: inspector explains TypeError, highlights line + node,
   const e = await p.textContent('[data-testid=errorinspector]'); ok(/TypeError/.test(e) && /Confirmed Python error/.test(e), 'confirmed TypeError shown'); ok(/line 3/.test(e), 'failing line 3'); ok(/str\(items\)/.test(e), 'suggested fix str(items) shown'); ok(/Nothing changes until you click/.test(e), 'never silent')
   ok(await has(p, '.fc-node.s-err'), 'failing flowchart node highlighted red'); ok(await has(p, '.scrub .sc-error'), 'error marked on the timeline strip'); ok(/Completed before the error/.test(e), 'completed / not completed sections')
   const before = await p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue()); ok(/"Items: " \+ items/.test(before), 'code unchanged before clicking')
-  await p.click('[data-testid=apply-fix]'); const after = await p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue()); ok(/str\(items\)/.test(after), 'fix applied only after click'); await runIt(p); await p.click('.tabs >> text=Output Console'); ok(await textHas(p, '[data-testid=console]', /Items: 3/), 'program now runs after the fix')
+  await p.click('[data-testid=apply-fix]'); const after = await p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue()); ok(/str\(items\)/.test(after), 'fix applied only after click'); await runIt(p); await p.click('.tabs >> text=Output'); ok(await textHas(p, '[data-testid=console]', /Items: 3/), 'program now runs after the fix')
   await p.screenshot({ path: SHOTS + '/03-error.png' }); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
@@ -184,15 +184,15 @@ await test('upload: valid .py, wrong type, empty, too large, binary; unsaved edi
 })
 
 await test('pandas: DataFrame tables shown, shapes tracked, groupby result; Matplotlib figure appears', async () => {
-  const p = await newPage(); await openExample(p, 'pd-groupby'); ok(await p.locator('text=Data tables').first().isVisible(), 'Data tables tab present'); await runIt(p); await p.click('[aria-label="Last step"]'); await p.click('text=Data tables')
+  const p = await newPage(); await openExample(p, 'pd-groupby'); ok(await p.locator('.tabs >> text=Data').first().isVisible(), 'Data tab present'); await runIt(p); await p.click('[aria-label="Last step"]'); await p.click('.tabs >> text=Data')
   const d = await p.textContent('[data-testid=dataview]'); ok(/DataFrame · 4 rows × 2 columns/.test(d) && /Sales/.test(d), 'DataFrame shown (4×2)'); ok(/Series/.test(d) && /40000|35000|55000/.test(d), 'grouped Series shown with the means')
-  ok(/Salary\s+Department|Department\s+IT|55000/.test(await p.textContent('[data-testid=console]')), 'printed result is real pandas output'); await p.screenshot({ path: SHOTS + '/04-pandas.png' })
+  await p.click('.tabs >> text=Output'); ok(/Salary\s+Department|Department\s+IT|55000/.test(await p.textContent('[data-testid=console]')), 'printed result is real pandas output'); await p.screenshot({ path: SHOTS + '/04-pandas.png' })
   await openOther(p, 'vz-charts'); await runIt(p); await p.waitForSelector('.fig img', { timeout: 20000 }); ok(await p.locator('.fig img').count() >= 1, 'real Matplotlib figure rendered'); ok(/real Matplotlib/.test(await p.textContent('.fig figcaption')), 'figure labelled as real Matplotlib')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
 await test('timeline: click an event restores state; scrubber present', async () => {
-  const p = await newPage(); await openExample(p, 'py-for'); await runIt(p); await p.click('.tabs >> text=Execution Timeline'); await has(p, '[data-testid=timeline] .tl-row'); const rows = p.locator('[data-testid=timeline] .tl-row'); ok((await rows.count()) > 8, 'timeline rows listed: ' + await rows.count())
+  const p = await newPage(); await openExample(p, 'py-for'); await runIt(p); await p.click('.tabs >> text=Step list'); await has(p, '[data-testid=timeline] .tl-row'); const rows = p.locator('[data-testid=timeline] .tl-row'); ok((await rows.count()) > 8, 'timeline rows listed: ' + await rows.count())
   await rows.nth(4).click(); ok((await stepNo(p)) === 5, 'clicked event selected (step 5)'); ok((await p.locator('.scrub rect').count()) > 8, 'scrubber strip present'); ok((await p.locator('.tl-cur').count()) === 1, 'one current row')
 })
 
@@ -282,8 +282,8 @@ await test('closing or reloading the page warns only when there are unsaved edit
 
 await test('a huge integer is shown as a summary, not reported as an error', async () => {
   const p = await newPage(); await newProgram(p); await setCode(p, 'x = 10**5000\nprint("ok")\n'); await runIt(p); await p.click('[aria-label="Last step"]')
-  ok(!/Confirmed Python error/.test(await p.textContent('.wb')), 'no false error'); await p.click('.tabs >> text=Variables'); ok(/about 5001 digits/.test(await p.textContent('[data-testid=variables]')), 'summary shown')
-  await p.click('.tabs >> text=Output Console'); ok(/ok/.test(await p.textContent('[data-testid=console]')), 'program output'); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+  ok(!/Confirmed Python error/.test(await p.textContent('.wb')), 'no false error'); ok(/about 5001 digits/.test(await p.textContent('[data-testid=variables]')), 'summary shown')
+  await p.click('.tabs >> text=Output'); ok(/ok/.test(await p.textContent('[data-testid=console]')), 'program output'); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
 // Deleting or blanking a program is an edit too: it must be protected like any other change.
@@ -338,7 +338,7 @@ for (const [name, schedule] of [['the cursor moves', 'move'], ['it gains focus',
 
 // ---- functional reliability: each of these reproduces a defect from the baseline audit
 const runCode = async (p, code) => { await setCode(p, code); await p.waitForTimeout(100); await p.click('[data-testid=run]'); await finished(p) }
-const consoleTab = p => p.click('.tabs >> text=Output Console')
+const consoleTab = p => p.click('.tabs >> text=Output'), plotsTab = p => p.click('.tabs >> text=Plots')
 const stepCounts = async p => (await p.textContent('[data-testid=stepcount]')).match(/step (\d+)\/(\d+)/).slice(1).map(Number)
 
 await test('sys.exit(0) ends normally; a non-zero exit is still an error', async () => {
@@ -366,7 +366,7 @@ await test('charts appear only once their drawing has completed', async () => {
   const p = await newPage(); await newProgram(p); const figs = 'figure.fig'
   await runCode(p, 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.title("one")\nplt.show()\nplt.bar([1, 2], [3, 4])\nplt.title("two")\nplt.show()\nprint("done")\n')
   ok(!(await p.textContent('.wb')).includes('Possible mistake'), 'plt.title is not flagged')
-  await consoleTab(p)
+  await plotsTab(p)
   const at = async line => { await p.click('[aria-label="First step"]'); for (let i = 0; i < 20 && (await curLine(p)) !== line; i++) await p.click('[data-testid=next]'); await p.waitForTimeout(300); return p.locator(figs).count() }
   for (const run of ['first run', 'second run']) {
     await p.click('[aria-label="First step"]'); ok(await count(p, figs, 0), run + ': no chart at the start')
@@ -374,17 +374,17 @@ await test('charts appear only once their drawing has completed', async () => {
     ok(await at('7') === 1, run + ': second chart not early'); ok(await at('8') === 2, run + ': both after the second show()')
     if (run === 'first run') { await p.click('[data-testid=run]'); await finished(p) }
   }
-  await runCode(p, 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\nprint("no show")\n'); await consoleTab(p)
+  await runCode(p, 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\nprint("no show")\n'); await plotsTab(p)
   await p.click('[aria-label="First step"]'); ok(await count(p, figs, 0), 'without show(): nothing early'); await p.click('[aria-label="Last step"]'); ok(await count(p, figs, 1), 'without show(): drawn at the end')
   for (const [name, code] of [['fails before show()', 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\n1 / 0\nplt.show()\n'], ['draws nothing', 'import matplotlib.pyplot as plt\nfig, ax = plt.subplots()\nprint(1)\n']]) {
-    await runCode(p, code); await consoleTab(p); await p.click('[aria-label="Last step"]'); await p.waitForTimeout(500); ok(await p.locator(figs).count() === 0, name + ': no chart')
+    await runCode(p, code); await plotsTab(p); await p.click('[aria-label="Last step"]'); await p.waitForTimeout(500); ok(await p.locator(figs).count() === 0, name + ': no chart')
   }
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
 await test('charts: `from matplotlib.pyplot import show` is honoured on the very first run in a fresh worker', async () => {
   const p = await newPage(); await newProgram(p); const figs = 'figure.fig'
-  await runCode(p, 'from matplotlib.pyplot import plot, show\nplot([1, 2])\nprint("before")\nshow()\nprint("after")\n'); await consoleTab(p)
+  await runCode(p, 'from matplotlib.pyplot import plot, show\nplot([1, 2])\nprint("before")\nshow()\nprint("after")\n'); await plotsTab(p)
   await p.click('[aria-label="First step"]')
   for (let i = 0; i < 20 && (await curLine(p)) !== '3'; i++) await p.click('[data-testid=next]')
   await p.waitForTimeout(300); ok(await p.locator(figs).count() === 0, 'no chart before show()')
@@ -414,7 +414,7 @@ await test('keyboard: Space and Enter press the focused control; shortcuts work 
     ok(await stepNo(p) === before + 1 && await playing() === 0, `${key} on "Next" advances one step and does not start playback`)
     await p.focus('[data-testid=prev]'); await p.keyboard.press(key); await p.waitForTimeout(200); ok(await stepNo(p) === before && await playing() === 0, `${key} on "Back" goes back`)
   }
-  await p.focus('.tabs >> text=Variables'); await p.keyboard.press('Space'); ok(await has(p, '[data-testid=variables]') && await playing() === 0, 'Space on a tab selects it')
+  await p.focus('.tabs >> text=Step list'); await p.keyboard.press('Space'); ok(await has(p, '[data-testid=timeline]') && await playing() === 0, 'Space on a tab selects it')
   await p.focus('[data-testid=play]'); await p.keyboard.press('Space'); ok(await has(p, '[aria-label=Pause]'), 'Space on Play starts playback'); await p.keyboard.press('Space'); ok(await has(p, '[aria-label=Play]'), 'and stops it (once, not twice)')
   await p.click('[aria-label="First step"]'); await p.evaluate(() => document.activeElement.blur())
   await p.keyboard.press('Space'); ok(await has(p, '[aria-label=Pause]'), 'Space on the page starts playback'); await p.keyboard.press('Space')
@@ -422,6 +422,7 @@ await test('keyboard: Space and Enter press the focused control; shortcuts work 
   await p.keyboard.press('Alt+ArrowRight'); await p.waitForTimeout(200); ok(await stepNo(p) === 2, 'Alt+→ is left to the browser')
   await p.focus('[role=separator]'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(200); ok(await stepNo(p) === 2, 'arrows on the panel divider resize without stepping')
   // real key presses in the editor (setValue would hide a key being swallowed), with the flowchart on screen
+  await p.click('.tabs >> text=Flowchart')
   await setCode(p, 'abc'); await p.waitForTimeout(800); ok(await has(p, '.fc-node'), 'flowchart is showing')
   await p.click('.monaco-editor .view-line', { position: { x: 100, y: 8 } }); await p.keyboard.press('End')
   for (const k of ['Space', 'x', 'Space', 'y', 'Backspace', 'Enter', 'z']) await p.keyboard.press(k)

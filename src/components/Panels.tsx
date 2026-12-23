@@ -52,7 +52,7 @@ export function Console({ out, upto, prevUpto, ins, waiting, onSubmit, supported
   const bounds = [...new Set([0, prevUpto, upto, ...cut.map(c => c[0])])].filter(b => b <= upto).sort((a, b) => a - b)
   for (let i = 0; i < bounds.length - 1; i++) { const a = bounds[i], b = bounds[i + 1]; if (b <= a) continue; const inp = ins.some(([x, y]) => a >= x && b <= y); seg.push({ t: out.slice(a, b), k: inp ? 'in' : a >= prevUpto ? 'new' : 'old' }); pos = b }
   void pos; useEffect(() => { ref.current?.scrollTo({ top: 1e9 }) }, [upto, waiting])
-  return (<div className="console" ref={ref} data-testid="console" aria-live="polite">
+  return (<div className="console" ref={ref} data-testid="console" aria-live="polite" role="log" aria-label="Program output" tabIndex={0}>
     {seg.map((s, i) => <span key={i} className={s.k === 'new' ? 'c-new' : s.k === 'in' ? 'c-in' : ''}>{s.t}</span>)}
     {!out && !waiting && <span className="text-muted">Output appears here.</span>}
     {waiting && (supported ? <form className="mt-1 flex gap-2" onSubmit={e => { e.preventDefault(); onSubmit(v); setV('') }}><input autoFocus value={v} onChange={e => setV(e.target.value)} className="min-w-0 flex-1 rounded border border-line bg-panel px-2 py-1" aria-label={`Answer for: ${waiting.prompt}`} data-testid="input-box" placeholder="type here and press Enter" /><button className="btn-primary">Send</button></form>
@@ -91,8 +91,8 @@ export function Timeline({ steps, info, gi, cur, onPick }: { steps: Step[]; info
   const [f, setF] = useState<'all' | 'key' | 'error'>('all'), ref = useRef<HTMLLIElement>(null)
   useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest' }) }, [cur])
   const rows = steps.map((s, k) => ({ s, k, c: catOf(info[k], s, gi) })).filter(r => f === 'all' || (f === 'error' ? r.c === 'error' : !['assign', 'other', 'output'].includes(r.c) || r.k === cur))
-  return (<div><div className="mb-1 flex gap-1" role="tablist">{FILTERS.map(([id, l]) => <button key={id} onClick={() => setF(id)} className={`chip ${f === id ? 'chip-sel' : ''}`}>{l}</button>)}</div>
-    <ol className="max-h-[60vh] overflow-auto text-sm" data-testid="timeline">{rows.map(({ s, k, c }) => (<li key={k} ref={k === cur ? ref : undefined}><button onClick={() => onPick(k)} className={`tl-row ${k === cur ? 'tl-cur' : ''} ${k > cur ? 'opacity-50' : ''}`} style={{ paddingLeft: 6 + (info[k].depth - 1) * 12 }}>
+  return (<div><div className="mb-1 flex gap-1" role="group" aria-label="Filter steps">{FILTERS.map(([id, l]) => <button key={id} onClick={() => setF(id)} aria-pressed={f === id} className={`chip ${f === id ? 'chip-sel' : ''}`}>{l}</button>)}</div>
+    <ol className="max-h-[60vh] overflow-auto text-sm" data-testid="timeline">{rows.map(({ s, k, c }) => (<li key={k} ref={k === cur ? ref : undefined}><button onClick={() => onPick(k)} className={`tl-row ${k === cur ? 'tl-cur' : ''} ${k > cur ? 'tl-future' : ''}`} style={{ paddingLeft: 6 + (info[k].depth - 1) * 12 }}>
       <span className={`tl-ico sc-${c}`} aria-hidden>{CAT[c][0]}</span><span className="min-w-0 flex-1 truncate">{eventTitle(k, steps, info, gi, cur)}</span><span className="mono text-xs text-muted">L{s.line}</span></button></li>))}</ol></div>)
 }
 

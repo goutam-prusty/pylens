@@ -38,9 +38,11 @@ export interface LEdge { id: string; points: { x: number; y: number }[]; lx: num
 export interface ScopeBox { name: string; x: number; y: number; w: number; h: number }
 export interface Layout { nodes: Map<string, LNode>; edges: Map<string, LEdge>; scopes: ScopeBox[]; width: number; height: number }
 
+/** Layout tuning. Exported so tests/tools can compare variants by edge crossings (see docs/FLOWCHART.md). */
+export const layoutOptions: Record<string, unknown> = { rankdir: 'TB', nodesep: 46, ranksep: 46, edgesep: 24, marginx: 20, marginy: 20, ranker: 'network-simplex' }
 function layoutOne(nodes: GNode[], edges: GEdge[]) {
   const d = new dagre.graphlib.Graph({ multigraph: true })
-  d.setGraph({ rankdir: 'TB', nodesep: 46, ranksep: 46, edgesep: 24, marginx: 20, marginy: 20, ranker: 'network-simplex' })
+  d.setGraph({ ...layoutOptions })
   d.setDefaultEdgeLabel(() => ({}))
   for (const n of nodes) { const s = nodeDim(n); d.setNode(n.id, { width: s.w, height: s.h }) }
   for (const e of edges) d.setEdge(e.source, e.target, { width: e.label ? e.label.length * 6.4 + 14 : 0, height: e.label ? 18 : 0, labelpos: 'c', minlen: 1 }, e.id)

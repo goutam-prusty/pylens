@@ -2,7 +2,7 @@
 // Automated rules catch only part of WCAG; see docs/ACCESSIBILITY.md for what is and is not covered.
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
-import { test, ok, newPage, finish, editorReady, run, BASE } from './lib/browser.mjs'
+import { test, ok, newPage, finish, editorReady, run, setCode, finished, BASE } from './lib/browser.mjs'
 const axeSrc = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 async function audit(p, label) {
@@ -25,6 +25,9 @@ for (const [theme, vpName, viewport] of [['light', 'desktop', { width: 1280, hei
     await p.click('[data-testid=add-file]'); await p.waitForSelector('[role=dialog]'); await audit(p, 'add-file dialog'); await p.keyboard.press('Escape')
     await p.keyboard.press('Control+k'); await p.waitForSelector('[role=combobox]'); await p.keyboard.type('list'); await p.waitForSelector('[role=option]'); await audit(p, 'search palette'); await p.keyboard.press('Escape')
     await p.click('[data-testid=open-settings]'); await p.waitForSelector('[role=dialog]'); await audit(p, 'settings dialog')
+    const r = await newPage({ viewport, colorScheme: theme, goto: '/workbench' }); await editorReady(r); await setCode(r, 'import matplotlib.pyplot as plt\nplt.plot([1, 2, 3])\nplt.title("Line")\nplt.show()\nplt.bar([1, 2], [3, 4])\nplt.title("Bars")\nplt.show()\n'); await r.click('[data-testid=run]'); await finished(r, 180000); await r.waitForSelector('[data-testid=plots]', { timeout: 60000 }); await audit(r, 'plots tab, two figures')
+    await r.click('[data-testid=plot-expand]'); await r.waitForSelector('[data-testid=plot-dialog]'); await audit(r, 'plots expand dialog'); await r.keyboard.press('Escape')
+    await r.click('[data-testid=step-from-start]'); await r.locator(vpName === 'phone' ? '#m-tab-list' : '.tabs >> text=Step list').first().click(); await audit(r, 'step list, stepping from the start')
     const q = await newPage({ viewport, colorScheme: theme, goto: '/workbench?exercise=ex-greet' }); await editorReady(q); await q.click('[data-testid=check]'); await q.waitForSelector('[data-testid=check-result] .bad'); await audit(q, 'exercise coach with failed check')
   })
 }

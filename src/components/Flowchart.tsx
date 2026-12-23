@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ReactFlow, ReactFlowProvider, Handle, Position, useReactFlow, useStore, MarkerType, type Node, type Edge, type NodeProps, type EdgeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import type { GNode, GEdge } from '@/lib/types'
@@ -50,7 +50,22 @@ function Camera({ x, y, follow, tick }: { x: number; y: number; follow: boolean;
   }, [x, y, follow, tick]) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }
-function Fit({ nonce, sig }: { nonce: number; sig: string }) { const rf = useReactFlow(); useEffect(() => { const t = setTimeout(() => rf.fitView({ padding: .12, duration: 250, maxZoom: 1.1 }), 60); return () => clearTimeout(t) }, [nonce, sig]) /* eslint-disable-line react-hooks/exhaustive-deps */; return null }
+/* Fit shows the whole graph. A large graph fitted into a small panel shrinks its labels past reading (measured: nested loops of
+   ~12 nodes fit at ~40%), so on load a graph that would be below READABLE starts at READABLE, top-aligned, with a note. The Fit button
+   always shows the whole program, and the Step list is the text version. */
+const READABLE = .6
+function Fit({ nonce, sig }: { nonce: number; sig: string }) {
+  const rf = useReactFlow(), [w, h] = useStore(s => [s.width, s.height]), last = useRef(nonce), applied = useRef(''), [note, setNote] = useState(false)
+  useEffect(() => { if (!w || !h || applied.current === nonce + '|' + sig) return; const explicit = nonce !== last.current
+    const t = setTimeout(() => {
+      const nodes = rf.getNodes().filter(n => n.type === 'fc'); if (!nodes.length) return
+      last.current = nonce; applied.current = nonce + '|' + sig
+      const b = rf.getNodesBounds(nodes), fitZ = Math.min(w / (b.width * 1.24), h / (b.height * 1.24), 1.1)
+      if (!explicit && fitZ < READABLE) { rf.setViewport({ x: w / 2 - (b.x + b.width / 2) * READABLE, y: 20 - b.y * READABLE, zoom: READABLE }, { duration: 200 }); setNote(true) }
+      else { rf.fitView({ padding: .12, duration: 250, maxZoom: 1.1 }); setNote(false) } }, 60)
+    return () => clearTimeout(t) }, [nonce, sig, w, h]) // eslint-disable-line react-hooks/exhaustive-deps
+  return note ? <div className="fc-note" role="note">Large flowchart, shown at 60% so labels stay readable. <b>Fit</b> shows everything. The <b>Step list</b> tab is the text version.</div> : null
+}
 
 export interface FlowProps { gi: GraphIndex; d: Derived; info: StepInfo[]; cur: number; follow: boolean; fitNonce: number; waitingNode: string | null; errNode: string | null; onNode: (id: string) => void; big?: boolean }
 /* panActivationKeyCode is off: React Flow claims Space for panning unless focus is in an input or contenteditable, and Monaco's
