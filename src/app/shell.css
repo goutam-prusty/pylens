@@ -274,7 +274,7 @@ kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width
 .plots-desc summary { display: flex; align-items: center; min-height: 28px; }
 .toolbar [data-testid=filename] { min-width: 0; }
 @media (max-width: 640px) {
-  .toolbar .dfbtn, .toolbar .presbtn { display: none; } .toolbar [data-testid=filename] { flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toolbar .dfbtn, .toolbar .presbtn { display: none; } .toolbar [data-testid=filename] { flex: 1 1 100%; order: 10; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .controls.trace .lg { display: none; } .controls.trace { gap: 4px; padding: 6px 8px; }
 }
 /* desktop: the chart fits the panel's height as well as its width; on a phone the page scrolls, so it fits the width only */
