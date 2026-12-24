@@ -16,6 +16,7 @@
     "test:e2e": "node tests/e2e.mjs",
     "test:journeys": "node tests/journeys.mjs",
     "test:a11y": "node tests/a11y.mjs",
+    "test:scenarios": "node tests/scenarios.mjs",
     "test:cdn": "node tests/cdn_check.mjs",
     "report": "node --import tsx scripts/coverage_report.mjs",
     "test": "npm run test:py && npm run test:js"
