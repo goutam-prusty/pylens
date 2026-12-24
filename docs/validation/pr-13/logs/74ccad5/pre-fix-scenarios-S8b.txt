@@ -1,0 +1,7 @@
+browser engine: chromium 158.0.8127.107
+   ✗ S8 phone: code, results, error and plots → the file name is readable on a phone, not cut to a stub: untitled.py • edited
+   diag: url=/workbench html.class="" dark.matches=false body=Skip to main content PyLens ⌕ ☾ ⚙ ☰ Menu Workbench ▶ Run Step through untitled.py • edited Save… Project ▾ ⏮ Back ⏵ Play Next ⏭ step 4/4 Step from the start Code Output (needs attention) Plots Flowchart Explain Variables Step list Memory Pa
+✗ S8 phone: code, results, error and plots (9.8s)
+
+chromium: 6/7 checks passed
+  FAILED: S8 phone: code, results, error and plots → the file name is readable on a phone, not cut to a stub: untitled.py • edited

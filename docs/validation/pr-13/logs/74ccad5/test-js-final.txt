@@ -1,0 +1,542 @@
+
+> pylens@2.0.0 test:js
+> node --import tsx --test tests/math.test.ts tests/derive.test.ts tests/curriculum.test.ts tests/tooling.test.ts tests/reliability.test.ts tests/content.test.ts tests/practice.test.ts tests/filename.test.ts tests/domains.test.ts tests/learn.test.ts tests/search.test.ts tests/contrast.test.ts tests/keys.test.ts
+
+TAP version 13
+# Subtest: reference ids are unique and url-safe
+ok 1 - reference ids are unique and url-safe
+  ---
+  duration_ms: 1.314472
+  type: 'test'
+  ...
+# Subtest: reference ids follow the kind prefixes
+ok 2 - reference ids follow the kind prefixes
+  ---
+  duration_ms: 0.400986
+  type: 'test'
+  ...
+# Subtest: every related and example reference resolves, and no entry relates to itself
+ok 3 - every related and example reference resolves, and no entry relates to itself
+  ---
+  duration_ms: 0.594965
+  type: 'test'
+  ...
+# Subtest: summaries and titles are non-empty; snippets are short
+ok 4 - summaries and titles are non-empty; snippets are short
+  ---
+  duration_ms: 0.453074
+  type: 'test'
+  ...
+# Subtest: error entries have a broken snippet, expectError, a fixed program and causes
+ok 5 - error entries have a broken snippet, expectError, a fixed program and causes
+  ---
+  duration_ms: 0.316391
+  type: 'test'
+  ...
+# Subtest: non-error entries do not carry expectError
+ok 6 - non-error entries do not carry expectError
+  ---
+  duration_ms: 0.162777
+  type: 'test'
+  ...
+# Subtest: light theme meets WCAG contrast
+ok 7 - light theme meets WCAG contrast
+  ---
+  duration_ms: 1.925151
+  type: 'test'
+  ...
+# Subtest: dark theme meets WCAG contrast
+ok 8 - dark theme meets WCAG contrast
+  ---
+  duration_ms: 0.194873
+  type: 'test'
+  ...
+# Subtest: course structure matches the three brochures
+ok 9 - course structure matches the three brochures
+  ---
+  duration_ms: 1.219308
+  type: 'test'
+  ...
+# Subtest: every referenced example and lab exists; ids are unique
+ok 10 - every referenced example and lab exists; ids are unique
+  ---
+  duration_ms: 0.433579
+  type: 'test'
+  ...
+# Subtest: statuses are never overstated
+ok 11 - statuses are never overstated
+  ---
+  duration_ms: 0.591934
+  type: 'test'
+  ...
+# Subtest: topics that depend on unavailable tools are NOT marked as executed
+ok 12 - topics that depend on unavailable tools are NOT marked as executed
+  ---
+  duration_ms: 0.663733
+  type: 'test'
+  ...
+# Subtest: every example is documented
+ok 13 - every example is documented
+  ---
+  duration_ms: 0.311581
+  type: 'test'
+  ...
+# Subtest: for loop: round numbers are per-step snapshots and the exit reports the real count
+ok 14 - for loop: round numbers are per-step snapshots and the exit reports the real count
+  ---
+  duration_ms: 5.772054
+  type: 'test'
+  ...
+# Subtest: for loop explanations: "Round 3" appears only on the third round; exit says 4 rounds
+ok 15 - for loop explanations: "Round 3" appears only on the third round; exit says 4 rounds
+  ---
+  duration_ms: 2.182795
+  type: 'test'
+  ...
+# Subtest: if/else: branch, chosen edge, not-taken edge and skipped lines
+ok 16 - if/else: branch, chosen edge, not-taken edge and skipped lines
+  ---
+  duration_ms: 0.796758
+  type: 'test'
+  ...
+# Subtest: while + break: loop exits via break with the real round count
+ok 17 - while + break: loop exits via break with the real round count
+  ---
+  duration_ms: 0.324001
+  type: 'test'
+  ...
+# Subtest: recursion: distinct frames, call and return links to the caller, depth
+ok 18 - recursion: distinct frames, call and return links to the caller, depth
+  ---
+  duration_ms: 0.343938
+  type: 'test'
+  ...
+# Subtest: exception caught by except: caught transition + virtual error edge to the handler
+ok 19 - exception caught by except: caught transition + virtual error edge to the handler
+  ---
+  duration_ms: 0.375937
+  type: 'test'
+  ...
+# Subtest: variable changes: new, changed (old → new) and aliasing/mutation are described plainly
+ok 20 - variable changes: new, changed (old → new) and aliasing/mutation are described plainly
+  ---
+  duration_ms: 2.394663
+  type: 'test'
+  ...
+# Subtest: the 13 domains exist, with exactly these ids, once each
+ok 21 - the 13 domains exist, with exactly these ids, once each
+  ---
+  duration_ms: 1.245242
+  type: 'test'
+  ...
+# Subtest: every domain is fully described
+ok 22 - every domain is fully described
+  ---
+  duration_ms: 0.77989
+  type: 'test'
+  ...
+# Subtest: example and lab ids resolve
+ok 23 - example and lab ids resolve
+  ---
+  duration_ms: 0.252048
+  type: 'test'
+  ...
+# Subtest: a package has one status across domains
+ok 24 - a package has one status across domains
+  ---
+  duration_ms: 0.193897
+  type: 'test'
+  ...
+# Subtest: "ready" is earned: examples, working packages, and mostly working packages
+ok 25 - "ready" is earned: examples, working packages, and mostly working packages
+  ---
+  duration_ms: 0.169067
+  type: 'test'
+  ...
+# Subtest: "planned" means essentially nothing runs, and partial domains run something
+ok 26 - "planned" means essentially nothing runs, and partial domains run something
+  ---
+  duration_ms: 0.152805
+  type: 'test'
+  ...
+# Subtest: security-concepts stays defensive and says it is not a penetration-testing environment
+ok 27 - security-concepts stays defensive and says it is not a penetration-testing environment
+  ---
+  duration_ms: 0.247781
+  type: 'test'
+  ...
+# Subtest: no note implies network or server access works
+ok 28 - no note implies network or server access works
+  ---
+  duration_ms: 0.34269
+  type: 'test'
+  ...
+# Subtest: demo names are readable and never shadow a standard-library module
+ok 29 - demo names are readable and never shadow a standard-library module
+  ---
+  duration_ms: 1.496103
+  type: 'test'
+  ...
+# Subtest: arrow keys belong to tab lists, menus, radio groups and listboxes, not to stepping
+ok 30 - arrow keys belong to tab lists, menus, radio groups and listboxes, not to stepping
+  ---
+  duration_ms: 1.088504
+  type: 'test'
+  ...
+# Subtest: arrow keys still step when focus is on the page background
+ok 31 - arrow keys still step when focus is on the page background
+  ---
+  duration_ms: 0.177643
+  type: 'test'
+  ...
+# Subtest: topic ids are unique and every topic has lessons
+ok 32 - topic ids are unique and every topic has lessons
+  ---
+  duration_ms: 1.077538
+  type: 'test'
+  ...
+# Subtest: every topic link resolves
+ok 33 - every topic link resolves
+  ---
+  duration_ms: 0.384483
+  type: 'test'
+  ...
+# Subtest: exercises and projects belong to a real topic, and are listed by it
+ok 34 - exercises and projects belong to a real topic, and are listed by it
+  ---
+  duration_ms: 3.833845
+  type: 'test'
+  ...
+# Subtest: every example is reachable from a topic or an ecosystem domain (nothing teachable is orphaned)
+ok 35 - every example is reachable from a topic or an ecosystem domain (nothing teachable is orphaned)
+  ---
+  duration_ms: 0.939997
+  type: 'test'
+  ...
+# Subtest: paths reference real topics, once each
+ok 36 - paths reference real topics, once each
+  ---
+  duration_ms: 0.282678
+  type: 'test'
+  ...
+# Subtest: domain reference and practice links resolve
+ok 37 - domain reference and practice links resolve
+  ---
+  duration_ms: 0.193441
+  type: 'test'
+  ...
+# Subtest: descriptive statistics match NumPy
+ok 38 - descriptive statistics match NumPy
+  ---
+  duration_ms: 1.909885
+  type: 'test'
+  ...
+# Subtest: correlation, covariance and regression match NumPy
+ok 39 - correlation, covariance and regression match NumPy
+  ---
+  duration_ms: 0.586735
+  type: 'test'
+  ...
+# Subtest: normal and t distributions match SciPy
+ok 40 - normal and t distributions match SciPy
+  ---
+  duration_ms: 5.616246
+  type: 'test'
+  ...
+# Subtest: inference matches SciPy and statsmodels
+ok 41 - inference matches SciPy and statsmodels
+  ---
+  duration_ms: 0.767398
+  type: 'test'
+  ...
+# Subtest: seeded randomness is reproducible
+ok 42 - seeded randomness is reproducible
+  ---
+  duration_ms: 4.831703
+  type: 'test'
+  ...
+# Subtest: classification metrics
+ok 43 - classification metrics
+  ---
+  duration_ms: 0.291944
+  type: 'test'
+  ...
+# Subtest: decision tree finds the obvious split; knn and logistic separate blobs
+ok 44 - decision tree finds the obvious split; knn and logistic separate blobs
+  ---
+  duration_ms: 15.820436
+  type: 'test'
+  ...
+# Subtest: k-means converges on three separated blobs
+ok 45 - k-means converges on three separated blobs
+  ---
+  duration_ms: 1.006127
+  type: 'test'
+  ...
+# Subtest: neural network learns XOR-like data (loss falls)
+ok 46 - neural network learns XOR-like data (loss falls)
+  ---
+  duration_ms: 19.461507
+  type: 'test'
+  ...
+# Subtest: convolution and IoU are exact
+ok 47 - convolution and IoU are exact
+  ---
+  duration_ms: 5.104821
+  type: 'test'
+  ...
+# Subtest: TF-IDF retrieval ranks the refund document first
+ok 48 - TF-IDF retrieval ranks the refund document first
+  ---
+  duration_ms: 1.012886
+  type: 'test'
+  ...
+# Subtest: exercise ids are unique, prefixed and well formed
+ok 49 - exercise ids are unique, prefixed and well formed
+  ---
+  duration_ms: 1.682842
+  type: 'test'
+  ...
+# Subtest: exercises cover every kind, level and language topic
+ok 50 - exercises cover every kind, level and language topic
+  ---
+  duration_ms: 0.315801
+  type: 'test'
+  ...
+# Subtest: inputs are given only to exercises that call input()
+ok 51 - inputs are given only to exercises that call input()
+  ---
+  duration_ms: 0.262393
+  type: 'test'
+  ...
+# Subtest: projects are well formed
+ok 52 - projects are well formed
+  ---
+  duration_ms: 0.596259
+  type: 'test'
+  ...
+# Subtest: generator: yield, resume and completion are explained as different things, at every level
+ok 53 - generator: yield, resume and completion are explained as different things, at every level
+  ---
+  duration_ms: 5.865068
+  type: 'test'
+  ...
+# Subtest: generator: one frame, loop rounds keep counting across pauses, resume follows the yield
+ok 54 - generator: one frame, loop rounds keep counting across pauses, resume follows the yield
+  ---
+  duration_ms: 0.895349
+  type: 'test'
+  ...
+# Subtest: sys.exit(0): a normal ending, not an error
+ok 55 - sys.exit(0): a normal ending, not an error
+  ---
+  duration_ms: 0.238697
+  type: 'test'
+  ...
+# Subtest: sys.exit(0) inside try/finally: the finally block is not described as having caught it
+ok 56 - sys.exit(0) inside try/finally: the finally block is not described as having caught it
+  ---
+  duration_ms: 0.22621
+  type: 'test'
+  ...
+# Subtest: editor hover: every warning code the analyzer can emit has learner wording, and no code is shown
+ok 57 - editor hover: every warning code the analyzer can emit has learner wording, and no code is shown
+  ---
+  duration_ms: 0.763657
+  type: 'test'
+  ...
+# Subtest: A/B lab: impossible counts are rejected with a reason, and nothing is calculated
+ok 58 - A/B lab: impossible counts are rejected with a reason, and nothing is calculated
+  ---
+  duration_ms: 0.487473
+  type: 'test'
+  ...
+# Subtest: A/B lab: possible counts the z-test cannot judge get rates but no verdict
+ok 59 - A/B lab: possible counts the z-test cannot judge get rates but no verdict
+  ---
+  duration_ms: 0.204103
+  type: 'test'
+  ...
+# Subtest: A/B lab: valid data, including boundaries, is tested
+ok 60 - A/B lab: valid data, including boundaries, is tested
+  ---
+  duration_ms: 0.320159
+  type: 'test'
+  ...
+# Subtest: sys.exit(0) that an except block does not match is not described as caught
+ok 61 - sys.exit(0) that an except block does not match is not described as caught
+  ---
+  duration_ms: 0.520367
+  type: 'test'
+  ...
+# Subtest: sys.exit(0) that except SystemExit handles is not called a program exit
+ok 62 - sys.exit(0) that except SystemExit handles is not called a program exit
+  ---
+  duration_ms: 0.605908
+  type: 'test'
+  ...
+# Subtest: generator closed or thrown into: explained as that, never as "another value was asked for"
+ok 63 - generator closed or thrown into: explained as that, never as "another value was asked for"
+  ---
+  duration_ms: 0.555612
+  type: 'test'
+  ...
+# Subtest: an exception leaving a generator through finally is not described as exhaustion
+ok 64 - an exception leaving a generator through finally is not described as exhaustion
+  ---
+  duration_ms: 0.603511
+  type: 'test'
+  ...
+# Subtest: a failure on the yield line after next()/send() is an ordinary resume, not a throw
+ok 65 - a failure on the yield line after next()/send() is an ordinary resume, not a throw
+  ---
+  duration_ms: 0.237436
+  type: 'test'
+  ...
+# Subtest: after a throw resumes a generator, the text does not claim it finishes or that the yield is about to run
+ok 66 - after a throw resumes a generator, the text does not claim it finishes or that the yield is about to run
+  ---
+  duration_ms: 0.20972
+  type: 'test'
+  ...
+# Subtest: generator creation note appears only where the generator is just created
+ok 67 - generator creation note appears only where the generator is just created
+  ---
+  duration_ms: 0.169992
+  type: 'test'
+  ...
+# Subtest: Monaco asset recorder: a page closing mid-read is not an unhandled rejection, but the checking test still fails
+ok 68 - Monaco asset recorder: a page closing mid-read is not an unhandled rejection, but the checking test still fails
+  ---
+  duration_ms: 52.172487
+  type: 'test'
+  ...
+# Subtest: empty and whitespace queries return nothing
+ok 69 - empty and whitespace queries return nothing
+  ---
+  duration_ms: 2.213064
+  type: 'test'
+  ...
+# Subtest: finds a built-in by name, a concept by synonym, an error by its exception class and a library by import name
+ok 70 - finds a built-in by name, a concept by synonym, an error by its exception class and a library by import name
+  ---
+  duration_ms: 4.537192
+  type: 'test'
+  ...
+# Subtest: finds across kinds: lessons, topics, practice, labs, pages
+ok 71 - finds across kinds: lessons, topics, practice, labs, pages
+  ---
+  duration_ms: 6.602312
+  type: 'test'
+  ...
+# Subtest: every word must match, and typos or nonsense find nothing
+ok 72 - every word must match, and typos or nonsense find nothing
+  ---
+  duration_ms: 1.879457
+  type: 'test'
+  ...
+# Subtest: every index entry has a unique href and a title
+ok 73 - every index entry has a unique href and a title
+  ---
+  duration_ms: 0.319118
+  type: 'test'
+  ...
+# Subtest: example runner works when the project path contains spaces and URL characters
+ok 74 - example runner works when the project path contains spaces and URL characters
+  ---
+  duration_ms: 3400.930109
+  type: 'test'
+  ...
+# Subtest: example runner fails when the filter matches no example
+ok 75 - example runner fails when the filter matches no example
+  ---
+  duration_ms: 249.573571
+  type: 'test'
+  ...
+# Subtest: every package imported by tests and scripts is declared in package.json
+ok 76 - every package imported by tests and scripts is declared in package.json
+  ---
+  duration_ms: 4.501858
+  type: 'test'
+  ...
+# Subtest: Pyodide is pinned to the same version the app loads in the browser
+ok 77 - Pyodide is pinned to the same version the app loads in the browser
+  ---
+  duration_ms: 0.260803
+  type: 'test'
+  ...
+# Subtest: browser tests are pinned to the Monaco version the app loads
+ok 78 - browser tests are pinned to the Monaco version the app loads
+  ---
+  duration_ms: 9.031509
+  type: 'test'
+  ...
+# Subtest: the expected browser assets match the pinned version and the installed package
+ok 79 - the expected browser assets match the pinned version and the installed package
+  ---
+  duration_ms: 33.686488
+  type: 'test'
+  ...
+# Subtest: the asset check rejects a wrong or unidentifiable DOMPurify, a second copy and a wrong Monaco
+ok 80 - the asset check rejects a wrong or unidentifiable DOMPurify, a second copy and a wrong Monaco
+  ---
+  duration_ms: 0.999259
+  type: 'test'
+  ...
+# Subtest: the asset check rejects unsuccessful HTTP responses, whatever their body says
+ok 81 - the asset check rejects unsuccessful HTTP responses, whatever their body says
+  ---
+  duration_ms: 0.625077
+  type: 'test'
+  ...
+# Subtest: recording keeps the status of a response whose body cannot be read, such as a redirect
+ok 82 - recording keeps the status of a response whose body cannot be read, such as a redirect
+  ---
+  duration_ms: 0.738151
+  type: 'test'
+  ...
+# Subtest: browser-test tools are pinned to exact versions
+ok 83 - browser-test tools are pinned to exact versions
+  ---
+  duration_ms: 0.470164
+  type: 'test'
+  ...
+# Subtest: generated files are git-ignored
+ok 84 - generated files are git-ignored
+  ---
+  duration_ms: 508.686372
+  type: 'test'
+  ...
+# Subtest: source fixtures and committed reference data are not ignored
+ok 85 - source fixtures and committed reference data are not ignored
+  ---
+  duration_ms: 381.535526
+  type: 'test'
+  ...
+# Subtest: no browser assertion is made unconditionally true
+ok 86 - no browser assertion is made unconditionally true
+  ---
+  duration_ms: 1.390265
+  type: 'test'
+  ...
+# Subtest: failed browser actions are never silently swallowed
+ok 87 - failed browser actions are never silently swallowed
+  ---
+  duration_ms: 0.727548
+  type: 'test'
+  ...
+# Subtest: no locked copy of next or sharp is in a known critical range
+ok 88 - no locked copy of next or sharp is in a known critical range
+  ---
+  duration_ms: 16.194233
+  type: 'test'
+  ...
+1..88
+# tests 88
+# suites 0
+# pass 88
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7377.042588

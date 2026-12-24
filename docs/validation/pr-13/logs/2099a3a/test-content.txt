@@ -1,0 +1,185 @@
+
+> pylens@2.0.0 test:content
+> node --import tsx tests/run_content.mjs && node --import tsx tests/run_practice.mjs
+
+OK   variables-and-names [snippet]                  
+OK   mutability [snippet]                           
+OK   truthiness [snippet]                           
+OK   scope-legb [snippet]                           
+OK   closures [snippet]                             
+OK   iterables-iterators [snippet]                  
+OK   generators [snippet]                           
+OK   decorators [snippet]                           
+OK   context-managers [snippet]                     
+OK   comprehensions [snippet]                       
+OK   unpacking [snippet]                            
+OK   slicing [snippet]                              
+OK   f-strings [snippet]                            
+OK   exceptions-flow [snippet]                      
+OK   classes-instances [snippet]                    
+OK   inheritance-mro [snippet]                      
+OK   dunder-methods [snippet]                       
+OK   modules-imports [snippet]                      
+OK   packages [snippet]                             
+OK   virtual-environments [snippet]                 
+OK   type-hints [snippet]                           
+OK   gil-concurrency [snippet]                      
+OK   async-await [snippet]                          
+OK   recursion [snippet]                            
+OK   big-o [snippet]                                
+OK   hashing-dicts-sets [snippet]                   
+OK   args-kwargs [snippet]                          
+OK   call-stack [snippet]                           
+OK   garbage-collection [snippet]                   
+OK   fn-print [snippet]                             
+OK   fn-len [snippet]                               
+OK   fn-range [snippet]                             
+OK   fn-enumerate-zip [snippet]                     
+OK   fn-map-filter [snippet]                        
+OK   fn-sorted [snippet]                            
+OK   fn-sum [snippet]                               
+OK   fn-min-max [snippet]                           
+OK   fn-any-all [snippet]                           
+OK   fn-isinstance-type [snippet]                   
+OK   fn-open [snippet]                              
+OK   fn-input [snippet]                             
+OK   fn-conversions [snippet]                       
+OK   fn-constructors [snippet]                      
+OK   fn-reversed [snippet]                          
+OK   fn-round-abs-divmod [snippet]                  
+OK   fn-getattr-hasattr [snippet]                   
+OK   fn-id [snippet]                                
+OK   fn-iter-next [snippet]                         
+OK   fn-repr-str [snippet]                          
+OK   fn-dict-methods [snippet]                      
+OK   fn-str-methods [snippet]                       
+OK   fn-list-methods [snippet]                      
+OK   fn-lambda [snippet]                            
+OK   fn-help-dir [snippet]                          
+OK   lib-collections [snippet]                      
+OK   lib-itertools [snippet]                        
+OK   lib-functools [snippet]                        
+OK   lib-pathlib [snippet]                          
+OK   lib-json [snippet]                             
+OK   lib-csv [snippet]                              
+OK   lib-re [snippet]                               
+OK   lib-datetime [snippet]                         
+OK   lib-random [snippet]                           
+OK   lib-math [snippet]                             
+OK   lib-statistics [snippet]                       
+OK   lib-dataclasses [snippet]                      
+OK   lib-typing [snippet]                           
+OK   lib-unittest [snippet]                         
+Loading sqlite3
+Loaded sqlite3
+OK   lib-sqlite3 [snippet]                          
+OK   lib-contextlib [snippet]                       
+OK   lib-asyncio [snippet]                          
+OK   pat-eafp-lbyl [snippet]                        
+OK   pat-swap [snippet]                             
+OK   pat-flatten [snippet]                          
+OK   pat-group-by [snippet]                         
+OK   pat-dict-get [snippet]                         
+OK   pat-mutable-default [snippet]                  
+OK   pat-enumerate-not-range-len [snippet]          
+OK   pat-sort-key [snippet]                         
+OK   pat-read-lines [snippet]                       
+OK   pat-ternary [snippet]                          
+OK   pat-guard-clauses [snippet]                    
+OK   pat-accumulate [snippet]                       
+OK   err-syntaxerror [snippet]                      SyntaxError
+OK   err-syntaxerror [fixed]                        
+OK   err-indentationerror [snippet]                 IndentationError
+OK   err-indentationerror [fixed]                   
+OK   err-nameerror [snippet]                        NameError
+OK   err-nameerror [fixed]                          
+OK   err-unboundlocalerror [snippet]                UnboundLocalError
+OK   err-unboundlocalerror [fixed]                  
+OK   err-typeerror [snippet]                        TypeError
+OK   err-typeerror [fixed]                          
+OK   err-typeerror-not-callable [snippet]           TypeError
+OK   err-typeerror-not-callable [fixed]             
+OK   err-valueerror [snippet]                       ValueError
+OK   err-valueerror [fixed]                         
+OK   err-indexerror [snippet]                       IndexError
+OK   err-indexerror [fixed]                         
+OK   err-keyerror [snippet]                         KeyError
+OK   err-keyerror [fixed]                           
+OK   err-attributeerror [snippet]                   AttributeError
+OK   err-attributeerror [fixed]                     
+OK   err-zerodivisionerror [snippet]                ZeroDivisionError
+OK   err-zerodivisionerror [fixed]                  
+OK   err-filenotfounderror [snippet]                FileNotFoundError
+OK   err-filenotfounderror [fixed]                  
+OK   err-modulenotfounderror [snippet]              ModuleNotFoundError
+OK   err-modulenotfounderror [fixed]                
+OK   err-importerror [snippet]                      ImportError
+OK   err-importerror [fixed]                        
+OK   err-recursionerror [snippet]                   RecursionError
+OK   err-recursionerror [fixed]                     
+OK   err-stopiteration [snippet]                    StopIteration
+OK   err-stopiteration [fixed]                      
+OK   err-assertionerror [snippet]                   AssertionError
+OK   err-assertionerror [fixed]                     
+OK   err-jsondecodeerror [snippet]                  JSONDecodeError
+OK   err-jsondecodeerror [fixed]                    
+OK   err-unicodedecodeerror [snippet]               UnicodeDecodeError
+OK   err-unicodedecodeerror [fixed]                 
+
+121/121 content checks passed
+Loading Pillow, cycler, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, numpy, packaging, pandas, pyparsing, python-dateutil, pytz, six
+Loaded Pillow, cycler, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, numpy, packaging, pandas, pyparsing, python-dateutil, pytz, six
+OK   ex-greet                     3 ms | starter fails with: AssertionError: greet should return a string, not print it
+OK   ex-count-evens               2 ms | starter fails with: AssertionError: an empty list has 0 even numbers
+OK   ex-input-average             2 ms | starter fails with: TypeError: unsupported operand type(s) for /: 'str' and 'int'
+OK   ex-to-hms                    1 ms | starter fails with: AssertionError: to_hms(0) should be (0, 0, 0)
+OK   ex-fizzbuzz                  1 ms | starter fails with: AssertionError: fizzbuzz(5) is wrong
+OK   ex-sum-to                    1 ms | starter fails with: AssertionError: sum_to(1) should be 1
+OK   ex-leap-year                 0 ms | starter fails with: AssertionError: 2000 is a leap year
+OK   ex-collatz                   10 ms | starter fails with: AssertionError: collatz_steps(1) should be 0
+OK   ex-add-item                  1 ms | starter fails with: AssertionError: first call without a bucket should return [1], got [1, 2]
+OK   ex-clamp                     1 ms | starter fails with: AssertionError: clamp(5, 0, 10) should be 5
+OK   ex-make-tag                  1 ms | starter fails with: AssertionError: make_tag('p', 'Hi') should be <p>Hi</p>
+OK   ex-word-counts               1 ms | starter fails with: AssertionError: basic counting is wrong
+OK   ex-remove-negatives          1 ms | starter fails with: AssertionError: two negatives in a row: expected [3]
+OK   ex-group-anagrams            1 ms | starter fails with: AssertionError: the example from the prompt is wrong
+OK   ex-split-filename            1 ms | starter fails with: AssertionError: '/a/b/report.pdf' should be ('report', '.pdf')
+OK   ex-shadowed-max              1 ms | starter fails with: AssertionError: the name 'max' still hides the built-in max()
+OK   ex-withdraw                  2 ms | starter fails with: AssertionError: withdraw(100, 30) should be 70
+OK   ex-review-bare-except        1 ms | starter fails with: AssertionError: read_number(None) should raise TypeError instead of silently returning 0
+OK   ex-chunked                   1 ms | starter fails with: TypeError: 'NoneType' object is not iterable
+OK   ex-retry                     3 ms | starter fails with: TypeError: 'NoneType' object is not callable
+OK   ex-temp-attr                 1 ms | starter fails with: TypeError: 'NoneType' object does not support the context manager protocol
+OK   ex-review-notes-file         3 ms | starter fails with: AssertionError: every file you open must be closed (use a with block)
+OK   ex-json-report               27 ms | starter fails with: TypeError: Object of type date is not JSON serializable
+OK   ex-review-duplicates         216 ms | starter fails with: AssertionError: still comparing items pairwise (424251 comparisons for 900 items); use a set or dict
+OK   ex-stack-class               5 ms | starter fails with: AttributeError: 'Stack' object has no attribute 'is_empty'
+OK   ex-vector                    2 ms | starter fails with: TypeError: Vector() takes no arguments
+OK   ex-grid-alias                1 ms | starter fails with: AssertionError: changing one cell changed another row: the rows must be separate lists
+OK   ex-slugify-tests             224 ms | starter fails with: AssertionError: write at least 3 tests (found 1)
+OK   ex-memo-fib                  58 ms | starter fails with: AssertionError: fib(25) made 242785 calls; remember results you have already computed
+OK   ex-days-until                3 ms | starter fails with: AssertionError: 2024 is a leap year: 27 Feb to 1 Mar is 3 days
+OK   ex-review-eval               2 ms | starter fails with: AssertionError: "__import__('os').getcwd()" must be rejected with ValueError
+OK   ex-binary-search             4 ms | starter fails with: AssertionError: looked at 1024 elements to find 2046; binary search needs about 10
+OK   ex-two-sum                   2 ms | starter fails with: AssertionError: two_sum([2, 7, 11, 15], 9) should find a valid pair, got None
+OK   ex-merge-intervals           2 ms | starter fails with: TypeError: 'NoneType' object is not iterable
+<practice>:1: DeprecationWarning: 
+Pyarrow will become a required dependency of pandas in the next major release of pandas (pandas 3.0),
+(to allow more performant data types, such as the Arrow string type, and better interoperability with other libraries)
+but was not found to be installed on your system.
+If this would cause problems for you,
+please provide us feedback at https://github.com/pandas-dev/pandas/issues/54466
+        
+OK   ex-revenue-by-region         3581 ms | starter fails with: AssertionError: return a pandas Series, got NoneType
+OK   ex-top-n                     11 ms | starter fails with: AssertionError: top 2 should be b (9) then c (7), got ['a', 'b']
+OK   ex-zscore                    5 ms | starter fails with: AssertionError: return a NumPy array
+OK   ex-summary-stats             3 ms | starter fails with: AssertionError: return a dict
+OK   ex-scale-leakage             3 ms | starter fails with: AssertionError: the test value 10 should be (10 - 3) / sqrt(2): use the TRAIN mean and std only (got 2.0040941700985386)
+OK   proj-expense-tracker         2 files, 22 output lines
+OK   proj-text-stats              3 files, 12 output lines
+main.py:23: UserWarning: Matplotlib is currently using agg, which is a non-GUI backend, so cannot show the figure.
+  plt.show()
+OK   proj-sales-pandas            2 files, 29 output lines
+OK   proj-generator-pipeline      2 files, 8 output lines
+
+all practice items verified

@@ -1,0 +1,15 @@
+browser engine: chromium 158.0.8127.107
+✓ S1 first visit: initial workbench state (4.1s)
+✓ S2 run and inspect the completed result (4.0s)
+✓ S3 step through from the beginning: Back, Next, Play, slider, Predict (42.9s)
+✓ S4 several Matplotlib figures and the Plots experience (10.1s)
+✓ S5 error in a helper file: navigate to the right file and line, fix, rerun (5.5s)
+✓ S6 multi-file project: create, rename, save, download, reopen, recent (8.3s)
+✓ S7 dense nested loop: flowchart and step list (5.4s)
+   ✗ S8 phone: code, results, error and plots → error is named on the phone
+   diag: url=/workbench html.class="" dark.matches=false body=Skip to main content PyLens ⌕ ☾ ⚙ ☰ Menu Workbench ▶ Run Step through untitled.py • edited Save… Project ▾ ⏮ Back ⏵ Play Next ⏭ step 15/15 Step from the start Code Output Plots (3) Flowchart Explain Variables Step list Memory Path Data ‹ Fi
+✗ S8 phone: code, results, error and plots (17.3s)
+✓ S9 keyboard only: order, activation, menus, dialogs, focus visibility (9.0s)
+
+chromium: 71/72 checks passed
+  FAILED: S8 phone: code, results, error and plots → error is named on the phone

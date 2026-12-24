@@ -1,0 +1,6 @@
+
+> pylens@2.0.0 test:cdn
+> node tests/cdn_check.mjs
+
+cdn check FAILED:
+  could not load the editor from the CDN: page.waitForSelector: Timeout 90000ms exceeded.

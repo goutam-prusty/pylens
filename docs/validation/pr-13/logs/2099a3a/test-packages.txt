@@ -1,0 +1,419 @@
+
+> pylens@2.0.0 test:packages
+> node --import tsx tests/check_packages.mjs
+
+
+== data-analysis (ready)
+Loading numpy, pandas, python-dateutil, pytz, six
+Loaded numpy, pandas, python-dateutil, pytz, six
+OK   works       pandas             imports, real call ok
+numpy already loaded from default channel
+No new packages to load
+OK   works       numpy              imports, real call ok
+six already loaded from default channel
+numpy already loaded from default channel
+python-dateutil already loaded from default channel
+pytz already loaded from default channel
+Loading Pillow, cycler, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, packaging, pyparsing
+Loaded Pillow, cycler, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, packaging, pyparsing
+OK   works       matplotlib         imports, real call ok
+numpy already loaded from default channel
+packaging already loaded from default channel
+pandas already loaded from default channel
+Loading xarray
+Loaded xarray
+OK   works       xarray             imports, real call ok
+Loading duckdb
+Loaded duckdb
+OK   works       duckdb             imports, real call ok
+numpy already loaded from default channel
+pandas already loaded from default channel
+packaging already loaded from default channel
+Loading cramjam, fastparquet, fsspec
+Loaded cramjam, fastparquet, fsspec
+OK   works       fastparquet        imports, real call ok
+six already loaded from default channel
+numpy already loaded from default channel
+pandas already loaded from default channel
+packaging already loaded from default channel
+Loading Jinja2, MarkupSafe, altair, attrs, jsonschema, jsonschema_specifications, pyrsistent, referencing, rpds-py, toolz, typing-extensions
+Loaded Jinja2, MarkupSafe, altair, attrs, jsonschema, jsonschema_specifications, pyrsistent, referencing, rpds-py, toolz, typing-extensions
+OK   partial     altair             imports, real call ok
+OK   unavailable seaborn            import fails (ModuleNotFoundError: No module named 'seaborn')
+OK   unavailable plotly             import fails (ModuleNotFoundError: No module named 'plotly')
+OK   unavailable polars             import fails (ModuleNotFoundError: No module named 'polars')
+
+10/10 package claims verified
+
+== numpy-scientific (ready)
+Loading numpy
+Loaded numpy
+OK   works       numpy              imports, real call ok
+numpy already loaded from default channel
+Loading openblas, scipy
+Loaded openblas, scipy
+OK   works       scipy              imports, real call ok
+Loading mpmath, sympy
+Loaded mpmath, sympy
+OK   works       sympy              imports, real call ok
+mpmath already loaded from default channel
+No new packages to load
+OK   works       mpmath             imports, real call ok
+numpy already loaded from default channel
+Loading Pillow, cycler, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, packaging, pyparsing, python-dateutil, pytz, six
+Loaded Pillow, cycler, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, packaging, pyparsing, python-dateutil, pytz, six
+OK   works       matplotlib         imports, real call ok
+numpy already loaded from default channel
+scipy already loaded from default channel
+Loading clarabel, cvxpy-base
+Loaded clarabel, cvxpy-base
+OK   works       cvxpy              imports, real call ok
+numpy already loaded from default channel
+Loading h5py, pkgconfig
+Loaded h5py, pkgconfig
+OK   works       h5py               imports, real call ok
+Pillow already loaded from default channel
+No new packages to load
+OK   works       PIL                imports, real call ok
+OK   unavailable numba              import fails (ModuleNotFoundError: No module named 'numba')
+OK   unavailable jax                import fails (ModuleNotFoundError: No module named 'jax')
+
+10/10 package claims verified
+
+== statistics (ready)
+Loading numpy, openblas, scipy
+Loaded numpy, openblas, scipy
+OK   works       scipy              imports, real call ok
+numpy already loaded from default channel
+scipy already loaded from default channel
+Loading packaging, pandas, patsy, python-dateutil, pytz, six, statsmodels
+Loaded packaging, pandas, patsy, python-dateutil, pytz, six, statsmodels
+OK   works       statsmodels        imports, real call ok
+numpy already loaded from default channel
+No new packages to load
+OK   works       numpy              imports, real call ok
+pandas already loaded from default channel
+No new packages to load
+OK   works       pandas             imports, real call ok
+patsy already loaded from default channel
+No new packages to load
+OK   works       patsy              imports, real call ok
+Loading future, uncertainties
+Loaded future, uncertainties
+OK   works       uncertainties      imports, real call ok
+six already loaded from default channel
+numpy already loaded from default channel
+packaging already loaded from default channel
+python-dateutil already loaded from default channel
+pytz already loaded from default channel
+Loading Pillow, cycler, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, pyparsing
+Loaded Pillow, cycler, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, pyparsing
+OK   works       matplotlib         imports, real call ok
+OK   unavailable pingouin           import fails (ModuleNotFoundError: No module named 'pingouin')
+OK   unavailable pymc               import fails (ModuleNotFoundError: No module named 'pymc')
+
+9/9 package claims verified
+
+== machine-learning (ready)
+Loading joblib, numpy, openblas, scikit-learn, scipy, threadpoolctl
+Loaded joblib, numpy, openblas, scikit-learn, scipy, threadpoolctl
+OK   works       sklearn            imports, real call ok
+numpy already loaded from default channel
+scipy already loaded from default channel
+Loading pyparsing, setuptools, xgboost
+Loaded pyparsing, setuptools, xgboost
+OK   works       xgboost            imports, real call ok
+numpy already loaded from default channel
+scipy already loaded from default channel
+scikit-learn already loaded from default channel
+Loading lightgbm
+Loaded lightgbm
+OK   works       lightgbm           imports, real call ok
+numpy already loaded from default channel
+No new packages to load
+OK   works       numpy              imports, real call ok
+numpy already loaded from default channel
+Loading pandas, python-dateutil, pytz, six
+Loaded pandas, python-dateutil, pytz, six
+OK   works       pandas             imports, real call ok
+numpy already loaded from default channel
+scipy already loaded from default channel
+pandas already loaded from default channel
+six already loaded from default channel
+Loading packaging, patsy, statsmodels
+Loaded packaging, patsy, statsmodels
+OK   works       statsmodels        imports, real call ok
+joblib already loaded from default channel
+No new packages to load
+OK   partial     joblib             imports, real call ok
+OK   unavailable catboost           import fails (ModuleNotFoundError: No module named 'catboost')
+OK   unavailable imblearn           import fails (ModuleNotFoundError: No module named 'imblearn')
+
+9/9 package claims verified
+
+== artificial-intelligence (partial)
+Loading numpy
+Loaded numpy
+OK   works       numpy              imports, real call ok
+numpy already loaded from default channel
+Loading joblib, openblas, scikit-learn, scipy, threadpoolctl
+Loaded joblib, openblas, scikit-learn, scipy, threadpoolctl
+OK   works       sklearn            imports, real call ok
+Loading annotated-types, pydantic, pydantic_core, typing-extensions
+Loaded annotated-types, pydantic, pydantic_core, typing-extensions
+OK   works       pydantic           imports, real call ok
+Loading attrs, jsonschema, jsonschema_specifications, pyrsistent, referencing, rpds-py, six
+Loaded attrs, jsonschema, jsonschema_specifications, pyrsistent, referencing, rpds-py, six
+OK   works       jsonschema         imports, real call ok
+numpy already loaded from default channel
+Loading opencv-python
+Loaded opencv-python
+OK   works       cv2                imports, real call ok
+numpy already loaded from default channel
+scipy already loaded from default channel
+six already loaded from default channel
+Loading Pillow, cycler, decorator, fonttools, imageio, kiwisolver, lazy_loader, matplotlib, matplotlib-pyodide, networkx, packaging, pyparsing, python-dateutil, pytz, pywavelets, scikit-image, setuptools
+Loaded Pillow, cycler, decorator, fonttools, imageio, kiwisolver, lazy_loader, matplotlib, matplotlib-pyodide, networkx, packaging, pyparsing, python-dateutil, pytz, pywavelets, scikit-image, setuptools
+OK   works       skimage            imports, real call ok
+OK   unavailable torch              import fails (ModuleNotFoundError: No module named 'torch')
+OK   unavailable tensorflow         import fails (ModuleNotFoundError: No module named 'tensorflow')
+OK   unavailable transformers       import fails (ModuleNotFoundError: No module named 'transformers')
+OK   unavailable langchain          import fails (ModuleNotFoundError: No module named 'langchain')
+
+10/10 package claims verified
+
+== nlp (partial)
+Loading joblib, numpy, openblas, scikit-learn, scipy, threadpoolctl
+Loaded joblib, numpy, openblas, scikit-learn, scipy, threadpoolctl
+OK   works       sklearn            imports, real call ok
+Loading regex
+Loaded regex
+OK   works       regex              imports, real call ok
+numpy already loaded from default channel
+Loading Pillow, cycler, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, packaging, pyparsing, python-dateutil, pytz, six, wordcloud
+Loaded Pillow, cycler, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, packaging, pyparsing, python-dateutil, pytz, six, wordcloud
+OK   works       wordcloud          imports, real call ok
+numpy already loaded from default channel
+No new packages to load
+OK   works       numpy              imports, real call ok
+regex already loaded from default channel
+Loading nltk, sqlite3
+Loaded nltk, sqlite3
+OK   partial     nltk               imports, real call ok, limitation confirmed
+numpy already loaded from default channel
+scipy already loaded from default channel
+six already loaded from default channel
+Loading gensim, smart_open, wrapt
+Loaded gensim, smart_open, wrapt
+OK   partial     gensim             imports, real call ok, limitation confirmed
+OK   unavailable spacy              import fails (ModuleNotFoundError: No module named 'spacy')
+OK   unavailable transformers       import fails (ModuleNotFoundError: No module named 'transformers')
+
+8/8 package claims verified
+
+== web-apis (partial)
+Loading beautifulsoup4, soupsieve
+Loaded beautifulsoup4, soupsieve
+OK   works       bs4                imports, real call ok
+Loading lxml
+Loaded lxml
+OK   works       lxml               imports, real call ok
+Loading annotated-types, pydantic, pydantic_core, typing-extensions
+Loaded annotated-types, pydantic, pydantic_core, typing-extensions
+OK   works       pydantic           imports, real call ok
+Loading attrs, jsonschema, jsonschema_specifications, pyrsistent, referencing, rpds-py, six
+Loaded attrs, jsonschema, jsonschema_specifications, pyrsistent, referencing, rpds-py, six
+OK   works       jsonschema         imports, real call ok
+Loading certifi, charset-normalizer, idna, requests, urllib3
+Loaded certifi, charset-normalizer, idna, requests, urllib3
+Can't stream HTTP requests because: 
+  Page is not cross-origin isolated
+ Worker or Blob classes are not available in this environment.
+OK   partial     requests           imports, real call ok, limitation confirmed
+attrs already loaded from default channel
+charset-normalizer already loaded from default channel
+idna already loaded from default channel
+Loading aiohttp, aiosignal, async-timeout, frozenlist, multidict, yarl
+Loaded aiohttp, aiosignal, async-timeout, frozenlist, multidict, yarl
+OK   partial     aiohttp            imports, real call ok
+OK   unavailable httpx              import fails (ModuleNotFoundError: No module named 'httpx')
+OK   unavailable flask              import fails (ModuleNotFoundError: No module named 'flask')
+OK   unavailable fastapi            import fails (ModuleNotFoundError: No module named 'fastapi')
+OK   unavailable scrapy             import fails (ModuleNotFoundError: No module named 'scrapy')
+
+10/10 package claims verified
+
+== automation-scripting (partial)
+Loading pyyaml
+Loaded pyyaml
+OK   works       yaml               imports, real call ok
+Loading Jinja2, MarkupSafe
+Loaded Jinja2, MarkupSafe
+OK   works       jinja2             imports, real call ok
+Loading rich
+Loaded rich
+hi
+OK   works       rich               imports, real call ok
+Loading tqdm
+Loaded tqdm
+<exec>:1: TqdmMonitorWarning: tqdm:disabling monitor support (monitor_interval = 0) due to:
+can't start new thread
+OK   works       tqdm               imports, real call ok
+Loading python-dateutil, six
+Loaded python-dateutil, six
+OK   works       dateutil           imports, real call ok
+Loading regex
+Loaded regex
+OK   works       regex              imports, real call ok
+Loading click
+Loaded click
+OK   partial     click              imports, real call ok
+OK   unavailable selenium           import fails (ModuleNotFoundError: No module named 'selenium')
+OK   unavailable openpyxl           import fails (ModuleNotFoundError: No module named 'openpyxl')
+
+9/9 package claims verified
+
+== databases-data-engineering (ready)
+Loading sqlite3
+Loaded sqlite3
+OK   works       sqlite3            imports, real call ok
+Loading duckdb
+Loaded duckdb
+OK   works       duckdb             imports, real call ok
+sqlite3 already loaded from default channel
+Loading sqlalchemy, typing-extensions
+Loaded sqlalchemy, typing-extensions
+OK   works       sqlalchemy         imports, real call ok
+Loading numpy, pandas, python-dateutil, pytz, six
+Loaded numpy, pandas, python-dateutil, pytz, six
+OK   works       pandas             imports, real call ok
+numpy already loaded from default channel
+pandas already loaded from default channel
+Loading cramjam, fastparquet, fsspec, packaging
+Loaded cramjam, fastparquet, fsspec, packaging
+OK   works       fastparquet        imports, real call ok
+Loading pyyaml
+Loaded pyyaml
+OK   works       yaml               imports, real call ok
+OK   unavailable psycopg2           import fails (ModuleNotFoundError: No module named 'psycopg2')
+OK   unavailable pymongo            import fails (ModuleNotFoundError: No module named 'pymongo')
+OK   unavailable pyspark            import fails (ModuleNotFoundError: No module named 'pyspark')
+OK   unavailable pyarrow            import fails (ModuleNotFoundError: No module named 'pyarrow')
+
+10/10 package claims verified
+
+== testing-quality (partial)
+Loading atomicwrites, attrs, exceptiongroup, iniconfig, more-itertools, pluggy, py, pyparsing, pytest, setuptools, six
+Loaded atomicwrites, attrs, exceptiongroup, iniconfig, more-itertools, pluggy, py, pyparsing, pytest, setuptools, six
+.                                                                        [100%]
+1 passed in 0.01s
+OK   works       pytest             imports, real call ok
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK
+OK   works       unittest           imports, real call ok
+OK   works       doctest            imports, real call ok
+Loading coverage, sqlite3
+Loaded coverage, sqlite3
+OK   works       coverage           imports, real call ok
+OK   works       logging            imports, real call ok
+OK   unavailable mypy_extensions    import fails (ModuleNotFoundError: No module named 'mypy_extensions')
+OK   unavailable hypothesis         import fails (ModuleNotFoundError: No module named 'hypothesis')
+OK   unavailable black              import fails (ModuleNotFoundError: No module named 'black')
+OK   unavailable ruff               import fails (ModuleNotFoundError: No module named 'ruff')
+
+9/9 package claims verified
+
+== algorithms-problem-solving (ready)
+OK   works       collections        imports, real call ok
+OK   works       heapq              imports, real call ok
+OK   works       itertools          imports, real call ok
+OK   works       functools          imports, real call ok
+Loading Pillow, cycler, decorator, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, networkx, numpy, packaging, pyparsing, python-dateutil, pytz, setuptools, six
+Loaded Pillow, cycler, decorator, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, networkx, numpy, packaging, pyparsing, python-dateutil, pytz, setuptools, six
+OK   works       networkx           imports, real call ok
+Loading sortedcontainers
+Loaded sortedcontainers
+OK   works       sortedcontainers   imports, real call ok
+Loading more-itertools
+Loaded more-itertools
+OK   works       more_itertools     imports, real call ok
+Loading mpmath, sympy
+Loaded mpmath, sympy
+OK   works       sympy              imports, real call ok
+OK   unavailable ortools            import fails (ModuleNotFoundError: No module named 'ortools')
+
+9/9 package claims verified
+
+== security-concepts (partial)
+OK   partial     hashlib            imports, real call ok
+OK   works       hmac               imports, real call ok
+OK   works       secrets            imports, real call ok
+Loading bcrypt
+Loaded bcrypt
+OK   works       bcrypt             imports, real call ok
+Loading cffi, cryptography, openssl, pycparser, six
+Loaded cffi, cryptography, openssl, pycparser, six
+OK   works       cryptography       imports, real call ok
+Loading pycryptodome
+Loaded pycryptodome
+OK   works       Crypto             imports, real call ok
+cffi already loaded from default channel
+Loading pynacl
+Loaded pynacl
+OK   works       nacl               imports, real call ok
+Loading sqlite3
+Loaded sqlite3
+OK   works       sqlite3            imports, real call ok
+OK   unavailable passlib            import fails (ModuleNotFoundError: No module named 'passlib')
+OK   unavailable jwt                import fails (ModuleNotFoundError: No module named 'jwt')
+
+10/10 package claims verified
+
+== scientific-engineering (partial)
+Loading numpy, openblas, scipy
+Loaded numpy, openblas, scipy
+OK   works       scipy              imports, real call ok
+Loading mpmath, sympy
+Loaded mpmath, sympy
+OK   works       sympy              imports, real call ok
+numpy already loaded from default channel
+Loading astropy, astropy_iers_data, packaging, pyerfa, pyyaml
+Loaded astropy, astropy_iers_data, packaging, pyerfa, pyyaml
+OK   works       astropy            imports, real call ok
+numpy already loaded from default channel
+Loading biopython
+Loaded biopython
+OK   works       Bio                imports, real call ok
+numpy already loaded from default channel
+Loading shapely
+Loaded shapely
+OK   works       shapely            imports, real call ok
+shapely already loaded from default channel
+packaging already loaded from default channel
+numpy already loaded from default channel
+Loading attrs, certifi, click, cligj, fiona, geopandas, pandas, pyparsing, pyproj, python-dateutil, pytz, setuptools, six, sqlite3
+Loaded attrs, certifi, click, cligj, fiona, geopandas, pandas, pyparsing, pyproj, python-dateutil, pytz, setuptools, six, sqlite3
+OK   works       geopandas          imports, real call ok
+setuptools already loaded from default channel
+six already loaded from default channel
+numpy already loaded from default channel
+packaging already loaded from default channel
+pyparsing already loaded from default channel
+python-dateutil already loaded from default channel
+pytz already loaded from default channel
+Loading Pillow, cycler, decorator, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, networkx
+Loaded Pillow, cycler, decorator, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, networkx
+OK   works       networkx           imports, real call ok
+numpy already loaded from default channel
+scipy already loaded from default channel
+Loading clarabel, cvxpy-base
+Loaded clarabel, cvxpy-base
+OK   works       cvxpy              imports, real call ok
+OK   unavailable pint               import fails (ModuleNotFoundError: No module named 'pint')
+OK   unavailable qiskit             import fails (ModuleNotFoundError: No module named 'qiskit')
+
+10/10 package claims verified
+
+All 13 domains verified against the runtime.
