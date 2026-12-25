@@ -1,0 +1,46 @@
+
+> pylens@2.0.0 test:e2e
+> node tests/e2e.mjs
+
+serving Monaco 0.58.0 from /home/claude/validate/pylens/node_modules/monaco-editor
+browser engine: chromium 158.0.8127.107
+✓ app loads, cross-origin isolated, navigator shows 3 profiles + All (1.4s)
+✓ if/else: step sync editor line = flowchart node, True branch labelled, else path skipped, back restores (5.7s)
+✓ loops: iteration counter, header revisits, loop-back edges (5.6s)
+✓ flowchart edges stay on screen while stepping and after a run (issue #11) (5.3s)
+✓ nested loops, while/break, recursion (call stack grows and shrinks) (7.6s)
+✓ aliasing: both names reference one list; memory panel shows mutation (4.6s)
+✓ user input: live state while waiting, preserves stack, resumes (4.6s)
+✓ runtime error: inspector explains TypeError, highlights line + node, fix is a suggestion, apply works (4.9s)
+✓ syntax error + possible logic mistake (lint) are explained; labelled differently (4.6s)
+✓ upload: valid .py, wrong type, empty, too large, binary; unsaved edits protected (2.9s)
+✓ pandas: DataFrame tables shown, shapes tracked, groupby result; Matplotlib figure appears (15.0s)
+✓ timeline: click an event restores state; scrubber present (4.8s)
+✓ learning mode: asks for a prediction at a decision and explains the answer (5.1s)
+✓ presentation mode, theme, explanation levels (5.4s)
+✓ responsive: tablet and mobile layouts (9.1s)
+✓ every lab renders and responds (no errors) (7.6s)
+✓ unsaved edits survive going to the curriculum and back (2.4s)
+✓ replacing unsaved edits from the curriculum or a lab asks first (4.2s)
+✓ example edits and uploaded data files survive navigation (4.3s)
+✓ leaving while input() waits, then returning, keeps the code and can run again (6.3s)
+✓ closing or reloading the page warns only when there are unsaved edits (2.2s)
+✓ a huge integer is shown as a summary, not reported as an error (4.0s)
+✓ unsaved edit: editor emptied (3.1s)
+✓ unsaved edit: editor whitespace-only (3.2s)
+   browser loaded min/vs/editor-CG9c2pE-.js with DOMPurify 3.4.17
+✓ the editor file the browser loads is the expected Monaco and DOMPurify (2.0s)
+✓ placing the cursor in a word highlights its other occurrences (2.2s)
+✓ closing the editor right after the cursor moves raises no error (6.8s)
+✓ closing the editor right after it gains focus raises no error (6.8s)
+✓ sys.exit(0) ends normally; a non-zero exit is still an error (4.8s)
+✓ generator: pause, resume and finish are explained and drawn as what they are (5.8s)
+✓ charts appear only once their drawing has completed (18.9s)
+✓ charts: `from matplotlib.pyplot import show` is honoured on the very first run in a fresh worker (10.3s)
+✓ A/B lab rejects impossible counts and gives no conclusion for them (1.3s)
+✓ keyboard: Space and Enter press the focused control; shortcuts work elsewhere (7.6s)
+✓ a removed data file cannot be read again; replacement and other files are unaffected (10.7s)
+✓ editor hover describes a possible mistake in words, with no internal code (4.8s)
+✓ the unused image optimizer endpoint is not served (0.1s)
+
+316/316 checks passed

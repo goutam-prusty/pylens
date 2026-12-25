@@ -1,0 +1,54 @@
+
+> pylens@2.0.0 test:py
+> python3 -m unittest discover -s tests
+
+.......F.........FF..s...............................................................................s...
+======================================================================
+FAIL: test_close_is_not_shown_as_a_yield (test_reliability.Generators.test_close_is_not_shown_as_a_yield)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/validate/pylens/tests/test_reliability.py", line 93, in test_close_is_not_shown_as_a_yield
+    self.assertEqual([e for e, _ in ev if e != 'line'], ['call', 'yield', 'resume', 'return'])
+AssertionError: Lists differ: ['call', 'yield'] != ['call', 'yield', 'resume', 'return']
+
+Second list contains 2 additional elements.
+First extra element 2:
+'resume'
+
+- ['call', 'yield']
++ ['call', 'yield', 'resume', 'return']
+
+======================================================================
+FAIL: test_close_and_throw_are_not_shown_as_asking_for_a_value (test_reliability.ReviewRegressions.test_close_and_throw_are_not_shown_as_asking_for_a_value)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/validate/pylens/tests/test_reliability.py", line 196, in test_close_and_throw_are_not_shown_as_asking_for_a_value
+    self.assertEqual([s.get('via') for s in steps if s['event'] == 'resume'], ['close'], 'padding %d' % pad)
+AssertionError: Lists differ: [] != ['close']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'close'
+
+- []
++ ['close'] : padding 0
+
+======================================================================
+FAIL: test_closed_flag_survives_the_40_step_flush (test_reliability.ReviewRegressions.test_closed_flag_survives_the_40_step_flush)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/validate/pylens/tests/test_reliability.py", line 191, in test_closed_flag_survives_the_40_step_flush
+    self.assertEqual([s.get('closed') for s in ret], [True], 'padding %d' % pad)
+AssertionError: Lists differ: [] != [True]
+
+Second list contains 1 additional elements.
+First extra element 0:
+True
+
+- []
++ [True] : padding 0
+
+----------------------------------------------------------------------
+Ran 105 tests in 2.258s
+
+FAILED (failures=3, skipped=2)

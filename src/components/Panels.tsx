@@ -1,4 +1,5 @@
 'use client'
+import { RadioGroup } from './ui'
 import { useEffect, useRef, useState } from 'react'
 import type { Enc, Level, LintItem, PyError, Step } from '@/lib/types'
 import type { GraphIndex } from '@/lib/graph'
@@ -51,7 +52,7 @@ export function Console({ out, upto, prevUpto, ins, waiting, onSubmit, supported
   const bounds = [...new Set([0, prevUpto, upto, ...cut.map(c => c[0])])].filter(b => b <= upto).sort((a, b) => a - b)
   for (let i = 0; i < bounds.length - 1; i++) { const a = bounds[i], b = bounds[i + 1]; if (b <= a) continue; const inp = ins.some(([x, y]) => a >= x && b <= y); seg.push({ t: out.slice(a, b), k: inp ? 'in' : a >= prevUpto ? 'new' : 'old' }); pos = b }
   void pos; useEffect(() => { ref.current?.scrollTo({ top: 1e9 }) }, [upto, waiting])
-  return (<div className="console" ref={ref} data-testid="console" aria-live="polite">
+  return (<div className="console" ref={ref} data-testid="console" aria-live="polite" role="log" aria-label="Program output" tabIndex={0}>
     {seg.map((s, i) => <span key={i} className={s.k === 'new' ? 'c-new' : s.k === 'in' ? 'c-in' : ''}>{s.t}</span>)}
     {!out && !waiting && <span className="text-muted">Output appears here.</span>}
     {waiting && (supported ? <form className="mt-1 flex gap-2" onSubmit={e => { e.preventDefault(); onSubmit(v); setV('') }}><input autoFocus value={v} onChange={e => setV(e.target.value)} className="min-w-0 flex-1 rounded border border-line bg-panel px-2 py-1" aria-label={`Answer for: ${waiting.prompt}`} data-testid="input-box" placeholder="type here and press Enter" /><button className="btn-primary">Send</button></form>
@@ -90,8 +91,8 @@ export function Timeline({ steps, info, gi, cur, onPick }: { steps: Step[]; info
   const [f, setF] = useState<'all' | 'key' | 'error'>('all'), ref = useRef<HTMLLIElement>(null)
   useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest' }) }, [cur])
   const rows = steps.map((s, k) => ({ s, k, c: catOf(info[k], s, gi) })).filter(r => f === 'all' || (f === 'error' ? r.c === 'error' : !['assign', 'other', 'output'].includes(r.c) || r.k === cur))
-  return (<div><div className="mb-1 flex gap-1" role="tablist">{FILTERS.map(([id, l]) => <button key={id} onClick={() => setF(id)} className={`chip ${f === id ? 'chip-sel' : ''}`}>{l}</button>)}</div>
-    <ol className="max-h-[60vh] overflow-auto text-sm" data-testid="timeline">{rows.map(({ s, k, c }) => (<li key={k} ref={k === cur ? ref : undefined}><button onClick={() => onPick(k)} className={`tl-row ${k === cur ? 'tl-cur' : ''} ${k > cur ? 'opacity-50' : ''}`} style={{ paddingLeft: 6 + (info[k].depth - 1) * 12 }}>
+  return (<div><div className="mb-1 flex gap-1" role="group" aria-label="Filter steps">{FILTERS.map(([id, l]) => <button key={id} onClick={() => setF(id)} aria-pressed={f === id} className={`chip ${f === id ? 'chip-sel' : ''}`}>{l}</button>)}</div>
+    <ol className="max-h-[60vh] overflow-auto text-sm" data-testid="timeline">{rows.map(({ s, k, c }) => (<li key={k} ref={k === cur ? ref : undefined}><button onClick={() => onPick(k)} className={`tl-row ${k === cur ? 'tl-cur' : ''} ${k > cur ? 'tl-future' : ''}`} style={{ paddingLeft: 6 + (info[k].depth - 1) * 12 }}>
       <span className={`tl-ico sc-${c}`} aria-hidden>{CAT[c][0]}</span><span className="min-w-0 flex-1 truncate">{eventTitle(k, steps, info, gi, cur)}</span><span className="mono text-xs text-muted">L{s.line}</span></button></li>))}</ol></div>)
 }
 
@@ -121,12 +122,12 @@ export function ExecMap({ steps, info, gi, cur, d, onPick }: { steps: Step[]; in
 /* ---------- explanation ---------- */
 export function Explanation({ x, level, setLevel, line }: { x: Explained; level: Level; setLevel: (l: Level) => void; line: number }) {
   return (<div data-testid="explanation" className="expl">
-    <div className="mb-2 flex items-center justify-between gap-2"><div className="seg" role="radiogroup" aria-label="Explanation level">{(['beginner', 'student', 'teacher'] as Level[]).map(l => <button key={l} role="radio" aria-checked={level === l} onClick={() => setLevel(l)} className={level === l ? 'on' : ''}>{l[0].toUpperCase() + l.slice(1)}</button>)}</div><span className="mono text-xs text-muted">line {line}</span></div>
+    <div className="mb-2 flex items-center justify-between gap-2"><RadioGroup name="Explanation level" value={level} set={setLevel} opts={[['beginner', 'Plain'], ['student', 'Standard'], ['teacher', 'Technical']]} /><span className="mono text-xs text-muted">line {line}</span></div>
     {x.happened.length > 0 && <section><h4>Just happened</h4>{x.happened.map((h, i) => <p key={i} dangerouslySetInnerHTML={{ __html: md(h) }} />)}</section>}
     <section><h4>About to happen</h4><p dangerouslySetInnerHTML={{ __html: md(x.now) }} /></section>
     <section><h4>Why is this line running?</h4><p className="text-muted">{x.why}</p></section>
     {x.concepts.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{x.concepts.map(c => <span key={c} className="chip">{c}</span>)}</div>}
-    {level === 'teacher' && x.teacher && <section className="teach"><h4>Teaching notes</h4><p><b>Key idea.</b> {x.teacher.key}</p><p><b>Common misconception.</b> {x.teacher.mistake}</p><p><b>Ask students.</b></p><ul>{x.teacher.ask.map(a => <li key={a}>{a}</li>)}</ul></section>}
+    {level === 'teacher' && x.teacher && <section className="teach"><h4>Notes</h4><p><b>Key idea.</b> {x.teacher.key}</p><p><b>Common misconception.</b> {x.teacher.mistake}</p><p><b>Questions to ask yourself.</b></p><ul>{x.teacher.ask.map(a => <li key={a}>{a}</li>)}</ul></section>}
   </div>)
 }
 /* escape first, then allow only `code` spans: program text can never inject HTML */

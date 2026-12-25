@@ -20,6 +20,7 @@ export function explainError(err: PyError, code: string, steps: Step[], info: St
   const vars: [string, string][] = fr && exc ? Object.entries(fr.vars).filter(([, v]) => !isCallable(v, exc.heap)).map(([k, v]) => [k, `${txt(v, exc.heap)}  (${typeOf(v, exc.heap)})`] as [string, string]).slice(0, 12) : []
   const R: ErrorReport = { kind: err.kind, type: err.type, msg: err.msg, line: ln, codeLine, trying: '', why: '', plain: '', fix: '', lesson: '', completed: [], notDone: [], stack: err.chain ?? [], vars }
   const t = codeLine.trim(), m = err.msg
+  const inFile = err.file ? ` (in your file ${err.file}${err.fileLine ? ', line ' + err.fileLine : ''}${err.fileFunc && err.fileFunc !== '<module>' ? ', in ' + err.fileFunc : ''})` : ''
   // what ran before / what could not
   const seen = new Set<string>()
   if (exc && gi) for (const i of info.slice(0, steps.indexOf(exc) + 1)) { const n = gi.node.get(i.node); if (n && n.line != null && !['start', 'end', 'funcstart', 'funcend', 'def', 'class', 'try'].includes(n.kind) && n.line !== ln && !seen.has(String(n.line))) { seen.add(String(n.line)); R.completed.push(`line ${n.line}: ${n.title}`) } }
@@ -84,6 +85,7 @@ export function explainError(err: PyError, code: string, steps: Step[], info: St
     case 'AssertionError': set({ trying: 'Python checked an assert statement.', why: 'The condition after assert was False.', plain: 'A check you wrote did not hold. This is the assert doing its job: the data or logic is not what you expected.', fix: 'Print the values involved to find out which assumption is wrong.', lesson: 'assert documents what must be true; a failure points at a bug earlier in the program.' }); break
     default: set({ trying: 'Python was running this line when something unexpected happened.', why: m || err.type, plain: `${err.type}: ${m}`, fix: 'Read the message above, then print the values used on this line.', lesson: 'Read tracebacks from the bottom: the last line tells you what happened, the line number tells you where.' })
   }
+  if (err.file) R.plain += inFile + '. The line above is where your main program called into it.'
   return R
 }
 

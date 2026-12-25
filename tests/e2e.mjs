@@ -1,13 +1,15 @@
 // End-to-end tests in real Chromium against `next start`. CDN requests for Pyodide and Monaco are served from local copies so the REAL runtime runs offline.
 //   npm run setup:pyodide && npx playwright install chromium && npm run build && npx next start -p 3100   then:  npm run test:e2e
+// BROWSER=chromium|firefox|webkit selects the Playwright engine (default chromium). WebKit here is Playwright's WebKit build, not Safari itself.
 // optional: PYODIDE_DIR, MONACO_DIR, BASE, SHOTS (screenshots + e2e-results.json), ONLY (regex on test names)
-import { chromium } from 'playwright'
+import * as pw from 'playwright'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkMonacoAssets, recordMonaco } from './monaco_asset.mjs'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const BASE = process.env.BASE || 'http://localhost:3100', PYO = process.env.PYODIDE_DIR || path.join(ROOT, '.cache/pyodide'), MON = process.env.MONACO_DIR || path.join(ROOT, 'node_modules/monaco-editor'), SHOTS = process.env.SHOTS || path.join(ROOT, 'e2e-output')
+const diag = async pg => pg.evaluate(() => `url=${location.pathname} html.class="${document.documentElement.className}" dark.matches=${matchMedia('(prefers-color-scheme: dark)').matches} body=${(document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 240)}`).catch(e => 'diag failed: ' + e.message)
 const die = msg => { console.error('e2e: ' + msg); process.exit(1) }
 if (!fs.existsSync(path.join(PYO, 'pyodide.js'))) die(`no Pyodide distribution in ${PYO} (run "npm run setup:pyodide" or set PYODIDE_DIR)`)
 if (!fs.existsSync(path.join(MON, 'min/vs/loader.js'))) die(`no Monaco build in ${MON} (run "npm ci" or set MONACO_DIR)`)
@@ -25,15 +27,20 @@ const test = async (name, fn) => {
   const failed = results.some(r => r.t === name && !r.pass)
   // keep a picture of every page a failed test had open, then close them so tests stay independent
   for (const [i, ctx] of browser.contexts().entries()) {
-    if (failed) for (const pg of ctx.pages()) { const file = path.join(SHOTS, `fail-${name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60)}-${i}.png`); await pg.screenshot({ path: file }).then(() => console.log('   screenshot:', file), e => console.log('   no screenshot:', e.message.split('\n')[0])) }
+    if (failed) for (const pg of ctx.pages()) { console.log('   diag:', await diag(pg)); const file = path.join(SHOTS, `fail-${name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60)}-${i}.png`); await pg.screenshot({ path: file }).then(() => console.log('   screenshot:', file), e => console.log('   no screenshot:', e.message.split('\n')[0])) }
     await ctx.close()
   }
   console.log(`${failed ? '✗' : '✓'} ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`)
 }
-const browser = await chromium.launch()
+const BROWSER = process.env.BROWSER || 'chromium'
+if (!pw[BROWSER]?.launch) die('unknown BROWSER ' + BROWSER)
+const browser = await pw[BROWSER].launch()
+console.log('browser engine: ' + BROWSER + ' ' + browser.version())
+const SCHEME = 'dark'
 async function newPage(vp = { width: 1440, height: 900 }) {
-  const ctx = await browser.newContext({ viewport: vp }), page = await ctx.newPage(); page.errs = []
+  const ctx = await browser.newContext({ viewport: vp, colorScheme: 'dark' }), page = await ctx.newPage(); await page.emulateMedia({ colorScheme: 'dark' }) /* the context option alone is not honoured by Playwright's Firefox */; page.errs = []
   page.on('pageerror', e => { console.log('   page error:', e.stack || e.message); page.errs.push('pageerror: ' + e.message) }); page.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) page.errs.push('console: ' + m.text().slice(0, 200)) })
+  await page.addInitScript(w => { try { if (matchMedia('(prefers-color-scheme: dark)').matches !== (w === 'dark') && !localStorage.getItem('pylens.settings.v1')) localStorage.setItem('pylens.settings.v1', JSON.stringify({ theme: w })) } catch {} }, SCHEME) /* some engines (Playwright's Firefox) ignore colour-scheme emulation: fall back to an explicit theme so the rest of the suite still runs; tests of 'follows the system' are skipped there */
   await page.route('**/cdn.jsdelivr.net/**', route => {
     const u = new URL(route.request().url()); let file
     const a = u.pathname.match(/\/pyodide\/v[\d.]+\/full\/(.+)$/), b = u.pathname.match(/\/monaco-editor@[\d.]+\/(.+)$/)
@@ -43,10 +50,13 @@ async function newPage(vp = { width: 1440, height: 900 }) {
     if (file && fs.existsSync(file)) route.fulfill({ body: fs.readFileSync(file), headers: { 'content-type': MIME[file.split('.').pop()] ?? 'application/octet-stream', 'cross-origin-resource-policy': 'cross-origin', 'access-control-allow-origin': '*' } })
     else route.fulfill({ status: 404, body: '' })
   })
-  await page.goto(BASE); return page
+  await page.goto(BASE); page.noScheme = await page.evaluate(w => matchMedia('(prefers-color-scheme: dark)').matches !== (w === 'dark'), SCHEME); return page
 }
 const finished = (p, ms = 120000) => p.waitForFunction(() => /step \d+\/\d+$/.test(document.querySelector('[data-testid=stepcount]')?.textContent ?? ''), null, { timeout: ms })
-const openExample = async (p, id) => { await p.click('[data-testid=view-examples]'); await p.click(`[data-testid=ex-${id}]`); await p.waitForSelector('[data-testid=controls]') }
+const goHome = p => p.click('a[aria-label="PyLens home"]')
+const toLearn = async p => { const l = p.locator('nav[aria-label=Primary] >> text=Learn'); if (await l.isVisible()) await l.click(); else { await p.click('button:has-text("Menu")'); await p.click('nav[aria-label="Primary (mobile)"] >> text=Learn') } }
+const toList = async (p, k) => { await toLearn(p); await p.click(`[data-testid=view-${k}-link]`) }
+const openExample = async (p, id) => { await toList(p, 'examples'); await p.click(`[data-testid=ex-${id}]`); await p.waitForSelector('[data-testid=controls]') }
 const runIt = async (p) => { await p.click('[data-testid=run]'); await finished(p) }
 const stepNo = async p => +(await p.textContent('[data-testid=stepcount]')).match(/step (\d+)\//)[1]
 const curLine = async p => (await p.textContent('[data-testid=explanation] .mono'))?.match(/line (\d+)/)?.[1]
@@ -56,10 +66,12 @@ const has = (p, sel, ms = 8000) => p.waitForSelector(sel, { timeout: ms, state: 
 // the flowchart and editor repaint a moment after the step counter, so wait (up to ms) for the expected number of elements
 const count = (p, sel, n, ms = 8000) => p.waitForFunction(([s, n]) => document.querySelectorAll(s).length === n, [sel, n], { timeout: ms }).then(() => true, () => false)
 const textHas = (p, sel, re, ms = 8000) => p.waitForFunction(([s, r]) => new RegExp(r).test(document.querySelector(s)?.textContent ?? ''), [sel, re.source], { timeout: ms }).then(() => true, () => false)
-const setCode = (p, code) => p.evaluate(c => window.monaco.editor.getModels()[0].setValue(c), code)
+const edReady = p => p.waitForFunction(() => window.monaco?.editor.getEditors().some(e => e.getContainerDomNode().isConnected), null, { timeout: 30000 })
+const setCode = async (p, code) => { await edReady(p); return p.evaluate(c => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().setValue(c), code) }
 
 await test('app loads, cross-origin isolated, navigator shows 3 profiles + All', async () => {
   const p = await newPage(); ok(await p.evaluate(() => crossOriginIsolated), 'crossOriginIsolated (needed for input())')
+  await toLearn(p); await p.click('text=Syllabus coverage'); await p.waitForSelector('[data-testid=navigator]')
   for (const id of ['CDA', 'CDS', 'AIE', 'ALL']) ok(await p.isVisible(`[data-testid=profile-${id}]`), 'profile ' + id)
   const t0 = await p.textContent('[data-testid=profile-CDA]'); await p.click('[data-testid=profile-AIE]'); ok(await textHas(p, '[data-testid=navigator]', /Natural Language Processing/), 'AIE shows NLP course')
   await p.click('[data-testid=profile-CDA]'); await p.waitForTimeout(300); ok(!(await p.textContent('[data-testid=navigator]')).includes('Computer Vision Engineer'), 'CDA hides AIE-only course'); ok(/topics/.test(t0), 'counts shown')
@@ -96,7 +108,7 @@ await test('loops: iteration counter, header revisits, loop-back edges', async (
   await p.click('[aria-label="First step"]'); let found = false
   for (let i = 0; i < 25 && !found; i++) { await p.click('[data-testid=next]'); found = /Round 3/.test(await p.textContent('[data-testid=explanation]')) }
   ok(found, 'explanation announces "Round 3 of the loop"')
-  await p.click('.tabs >> text=Execution Map'); ok(await textHas(p, '[data-testid=execmap]', /round 3/i), 'execution map shows loop round 3')
+  await p.click('.tabs >> text=Path'); ok(await textHas(p, '[data-testid=execmap]', /round 3/i), 'execution map shows loop round 3')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
@@ -116,16 +128,16 @@ await test('nested loops, while/break, recursion (call stack grows and shrinks)'
   const p = await newPage(); await openExample(p, 'py-nested-loops'); await runIt(p); ok(/9\b/.test(await p.textContent('[data-testid=console]')), 'nested loops print 9')
   await openOther(p, 'py-while'); await runIt(p); ok(/Done with n = 1/.test(await p.textContent('[data-testid=console]')), 'while/break output')
   await openOther(p, 'py-recursion'); await runIt(p); const n = +(await p.textContent('[data-testid=stepcount]')).match(/\/(\d+)/)[1]; let maxDepth = 0
-  await p.click('[aria-label="First step"]'); await p.click('text=Call Stack')
+  await p.click('[aria-label="First step"]')
   for (let i = 0; i < n; i++) { maxDepth = Math.max(maxDepth, await p.locator('[data-testid=stack] li').count()); if (i < n - 1) await p.click('[data-testid=next]') }
   ok(maxDepth === 5, 'call stack reaches depth 5 (global + fact(4..1)): ' + maxDepth); ok(/24/.test(await p.textContent('[data-testid=console]')), 'fact(4) = 24')
   ok((await p.locator('.fc-scope').count()) === 1, 'function drawn in its own scope box'); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
-async function openOther(p, id) { await p.click('text=← Curriculum'); await p.click('[data-testid=view-examples]'); await p.click(`[data-testid=ex-${id}]`); await p.waitForSelector('[data-testid=controls]') }
+async function openOther(p, id) { await goHome(p); await toList(p, 'examples'); await p.click(`[data-testid=ex-${id}]`); await p.waitForSelector('[data-testid=controls]') }
 
 await test('aliasing: both names reference one list; memory panel shows mutation', async () => {
-  const p = await newPage(); await openExample(p, 'py-alias'); await runIt(p); await p.click('[aria-label="Last step"]'); await p.click('text=Memory & Objects')
-  const txt = await p.textContent('.wb'); ok(/mutable/.test(txt), 'objects labelled mutable'); await p.click('text=Variables')
+  const p = await newPage(); await openExample(p, 'py-alias'); await runIt(p); await p.click('[aria-label="Last step"]'); await p.click('.tabs >> text=Memory')
+  const txt = await p.textContent('.wb'); ok(/mutable/.test(txt), 'objects labelled mutable')
   const vars = await p.textContent('[data-testid=variables]'); ok(/\[1, 2, 3, 4\]/.test(vars), 'list shows appended 4')
   ok(/Same object: True/.test(await p.textContent('[data-testid=console]')), 'a is b → True'); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
@@ -136,7 +148,7 @@ await test('user input: live state while waiting, preserves stack, resumes', asy
   await p.waitForSelector('[data-testid=input-box]', { timeout: 120000 })
   ok(await textHas(p, '[data-testid=console]', /Name\?/), 'prompt visible while waiting'); ok(await has(p, '.fc-wait'), 'flowchart node flagged "waiting for input"')
   ok(+(await p.textContent('[data-testid=stepcount]')).match(/step (\d+)/)[1] >= 2, 'steps already streamed while paused'); ok(/\+$/.test(await p.textContent('[data-testid=stepcount]')), 'run still in progress')
-  await p.fill('[data-testid=input-box]', 'Bo'); await p.press('[data-testid=input-box]', 'Enter'); await p.waitForSelector('[data-testid=input-box]'); await p.fill('[data-testid=input-box]', '41'); await p.press('[data-testid=input-box]', 'Enter')
+  await p.fill('[data-testid=input-box]', 'Bo'); await p.press('[data-testid=input-box]', 'Enter'); await p.waitForFunction(() => /Age\?/.test(document.querySelector('[data-testid=console]')?.textContent ?? '')); await p.waitForSelector('[data-testid=input-box]'); await p.fill('[data-testid=input-box]', '41'); await p.press('[data-testid=input-box]', 'Enter')
   await finished(p); const c = await p.textContent('[data-testid=console]'); ok(/Hi Bo 42/.test(c), 'resumed and finished: ' + c.slice(-30)); ok(await p.locator('.c-in').count() >= 1, 'typed input styled differently from output')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
@@ -145,8 +157,8 @@ await test('runtime error: inspector explains TypeError, highlights line + node,
   const p = await newPage(); await openExample(p, 'py-mistake'); await runIt(p)
   const e = await p.textContent('[data-testid=errorinspector]'); ok(/TypeError/.test(e) && /Confirmed Python error/.test(e), 'confirmed TypeError shown'); ok(/line 3/.test(e), 'failing line 3'); ok(/str\(items\)/.test(e), 'suggested fix str(items) shown'); ok(/Nothing changes until you click/.test(e), 'never silent')
   ok(await has(p, '.fc-node.s-err'), 'failing flowchart node highlighted red'); ok(await has(p, '.scrub .sc-error'), 'error marked on the timeline strip'); ok(/Completed before the error/.test(e), 'completed / not completed sections')
-  const before = await p.evaluate(() => window.monaco.editor.getModels()[0].getValue()); ok(/"Items: " \+ items/.test(before), 'code unchanged before clicking')
-  await p.click('[data-testid=apply-fix]'); const after = await p.evaluate(() => window.monaco.editor.getModels()[0].getValue()); ok(/str\(items\)/.test(after), 'fix applied only after click'); await runIt(p); await p.click('.tabs >> text=Output Console'); ok(await textHas(p, '[data-testid=console]', /Items: 3/), 'program now runs after the fix')
+  const before = await p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue()); ok(/"Items: " \+ items/.test(before), 'code unchanged before clicking')
+  await p.click('[data-testid=apply-fix]'); const after = await p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue()); ok(/str\(items\)/.test(after), 'fix applied only after click'); await runIt(p); await p.click('.tabs >> text=Output'); ok(await textHas(p, '[data-testid=console]', /Items: 3/), 'program now runs after the fix')
   await p.screenshot({ path: SHOTS + '/03-error.png' }); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
@@ -164,26 +176,28 @@ await test('upload: valid .py, wrong type, empty, too large, binary; unsaved edi
   await p.setInputFiles(inp, { name: 'bin.py', mimeType: 'text/x-python', buffer: Buffer.from([0x70, 0, 0x71]) }); ok(await toast(p, /binary data/), 'binary rejected')
   await p.waitForSelector('.monaco-editor', { timeout: 60000 }); await p.setInputFiles(inp, { name: 'mine.py', mimeType: 'text/x-python', buffer: Buffer.from('print("from file")\r\nx = 1\r\n') })
   ok(await toast(p, /Loaded mine\.py/), 'valid file loaded with confirmation'); ok(await textHas(p, '[data-testid=filename]', /mine\.py/), 'filename shown')
-  await setCode(p, 'print("my edit")\n'); await p.setInputFiles(inp, { name: 'other.py', mimeType: 'text/x-python', buffer: Buffer.from('print(2)\n') }); ok(await has(p, '[data-testid=confirm-discard]'), 'confirmation before discarding edits')
-  ok((await p.evaluate(() => window.monaco.editor.getModels()[0].getValue())).includes('my edit'), 'edits kept until confirmed'); await p.click('[data-testid=confirm-discard]'); ok(await textHas(p, '[data-testid=filename]', /other\.py/), 'loaded after confirming')
+  await p.waitForFunction(() => window.monaco.editor.getEditors().some(e => e.getContainerDomNode().isConnected && e.getModel().getValue().includes('from file'))); /* the remounted editor attaches its change listener a moment after its text appears, so repeat the edit until the app has registered it */ for (let i = 0; i < 6; i++) { await setCode(p, 'print("my edit")\n' + ' '.repeat(i)); if (await p.waitForFunction(() => /edited/.test(document.querySelector('[data-testid=filename]')?.textContent ?? ''), null, { timeout: 2500 }).then(() => true, () => false)) break }; ok(/edited/.test(await p.textContent('[data-testid=filename]')), 'the edit is registered by the app (file name shows "edited") before uploading again'); await p.waitForTimeout(300) /* let React render the edit before the next action, as a person would */; let confirmed = false /* the app notices an edit a moment after the model changes; slower engines need another attempt, as a person would retry */
+  for (let i = 0; i < 4 && !confirmed; i++) { await p.setInputFiles(inp, { name: 'other.py', mimeType: 'text/x-python', buffer: Buffer.from('print(2)\n') }); confirmed = await p.locator('[data-testid=confirm-discard]').waitFor({ timeout: 4000 }).then(() => true, () => false); if (!confirmed) { await p.waitForTimeout(1000); if (await textHas(p, '[data-testid=filename]', /other\.py/)) break } }
+  ok(confirmed, 'confirmation before discarding edits')
+  ok((await p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue())).includes('my edit'), 'edits kept until confirmed'); await p.click('[data-testid=confirm-discard]'); ok(await textHas(p, '[data-testid=filename]', /other\.py/), 'loaded after confirming')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
 await test('pandas: DataFrame tables shown, shapes tracked, groupby result; Matplotlib figure appears', async () => {
-  const p = await newPage(); await openExample(p, 'pd-groupby'); ok(await p.locator('text=Data tables').first().isVisible(), 'Data tables tab present'); await runIt(p); await p.click('[aria-label="Last step"]'); await p.click('text=Data tables')
+  const p = await newPage(); await openExample(p, 'pd-groupby'); ok(await p.locator('.tabs >> text=Data').first().isVisible(), 'Data tab present'); await runIt(p); await p.click('[aria-label="Last step"]'); await p.click('.tabs >> text=Data')
   const d = await p.textContent('[data-testid=dataview]'); ok(/DataFrame · 4 rows × 2 columns/.test(d) && /Sales/.test(d), 'DataFrame shown (4×2)'); ok(/Series/.test(d) && /40000|35000|55000/.test(d), 'grouped Series shown with the means')
-  ok(/Salary\s+Department|Department\s+IT|55000/.test(await p.textContent('[data-testid=console]')), 'printed result is real pandas output'); await p.screenshot({ path: SHOTS + '/04-pandas.png' })
+  await p.click('.tabs >> text=Output'); ok(/Salary\s+Department|Department\s+IT|55000/.test(await p.textContent('[data-testid=console]')), 'printed result is real pandas output'); await p.screenshot({ path: SHOTS + '/04-pandas.png' })
   await openOther(p, 'vz-charts'); await runIt(p); await p.waitForSelector('.fig img', { timeout: 20000 }); ok(await p.locator('.fig img').count() >= 1, 'real Matplotlib figure rendered'); ok(/real Matplotlib/.test(await p.textContent('.fig figcaption')), 'figure labelled as real Matplotlib')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
 await test('timeline: click an event restores state; scrubber present', async () => {
-  const p = await newPage(); await openExample(p, 'py-for'); await runIt(p); await p.click('.tabs >> text=Execution Timeline'); await has(p, '[data-testid=timeline] .tl-row'); const rows = p.locator('[data-testid=timeline] .tl-row'); ok((await rows.count()) > 8, 'timeline rows listed: ' + await rows.count())
+  const p = await newPage(); await openExample(p, 'py-for'); await runIt(p); await p.click('.tabs >> text=Step list'); await has(p, '[data-testid=timeline] .tl-row'); const rows = p.locator('[data-testid=timeline] .tl-row'); ok((await rows.count()) > 8, 'timeline rows listed: ' + await rows.count())
   await rows.nth(4).click(); ok((await stepNo(p)) === 5, 'clicked event selected (step 5)'); ok((await p.locator('.scrub rect').count()) > 8, 'scrubber strip present'); ok((await p.locator('.tl-cur').count()) === 1, 'one current row')
 })
 
 await test('learning mode: asks for a prediction at a decision and explains the answer', async () => {
-  const p = await newPage(); await openExample(p, 'py-if'); await runIt(p); await p.locator('label.chk', { hasText: 'Quiz me' }).locator('input').check(); await p.click('[aria-label="First step"]'); for (let i = 0; i < 6 && !(await p.isVisible('[data-testid=quiz]')); i++) await p.click('[data-testid=next]')
+  const p = await newPage(); await openExample(p, 'py-if'); await runIt(p); await p.locator('label.chk', { hasText: 'Predict each branch' }).locator('input').check(); await p.click('[aria-label="First step"]'); for (let i = 0; i < 6 && !(await p.isVisible('[data-testid=quiz]')); i++) await p.click('[data-testid=next]')
   ok(await has(p, '[data-testid=quiz]', 3000), 'question shown at the decision'); ok(await p.isDisabled('[data-testid=next]'), 'Next is held until answered'); await p.click('[data-testid=quiz] >> text=True'); ok(await textHas(p, '[data-testid=quiz-result]', /Correct/), 'correct answer explained'); ok(!(await p.isDisabled('[data-testid=next]')), 'Next enabled after answering')
 })
 
@@ -191,7 +205,7 @@ await test('presentation mode, theme, explanation levels', async () => {
   const p = await newPage(); await openExample(p, 'py-if'); await runIt(p); await p.click('[data-testid=theme]'); ok(!(await p.evaluate(() => document.documentElement.classList.contains('dark'))), 'light theme applied'); await p.screenshot({ path: SHOTS + '/05-light.png' })
   await p.click('[data-testid=theme]'); ok(await p.evaluate(() => document.documentElement.classList.contains('dark')), 'dark theme applied')
   await p.click('[data-testid=present]'); ok(await has(p, '.wb.pres'), 'presentation layout'); ok(await p.isVisible('[data-testid=flowchart]'), 'large flowchart visible'); await p.screenshot({ path: SHOTS + '/06-present.png' }); await p.keyboard.press('Escape'); ok(await has(p, '.wb:not(.pres)'), 'Escape exits presentation')
-  await p.click('[aria-label="First step"]'); await p.click('[data-testid=next]'); await p.click('[role=radio]:has-text("Teacher")'); await p.click('[data-testid=next]'); await p.click('[data-testid=next]'); ok(await textHas(p, '[data-testid=explanation]', /Teaching notes/), 'teacher level adds teaching notes')
+  await p.click('[aria-label="First step"]'); await p.click('[data-testid=next]'); await p.click('[role=radio]:has-text("Technical")'); await p.click('[data-testid=next]'); await p.click('[data-testid=next]'); ok(await textHas(p, '[data-testid=explanation]', /Key idea\./), 'technical level adds notes (renamed from Teacher / Teaching notes)')
 })
 
 await test('responsive: tablet and mobile layouts', async () => {
@@ -203,7 +217,7 @@ await test('responsive: tablet and mobile layouts', async () => {
 
 await test('every lab renders and responds (no errors)', async () => {
   const p = await newPage(); const ids = ['desc', 'normal', 'corr', 'prob', 'sampling', 'htest', 'gd', 'reg', 'clf', 'kmeans', 'tree', 'ts', 'nn', 'cv', 'nlp', 'pipe']
-  for (const id of ids) { await p.click('[data-testid=view-labs]'); await p.click(`[data-testid=open-lab-${id}]`); ok(await p.isVisible(`[data-testid=lab-${id}]`), 'lab ' + id + ' renders')
+  for (const id of ids) { await toList(p, 'labs'); await p.click(`[data-testid=open-lab-${id}]`); await p.waitForSelector(`[data-testid=lab-${id}]`, { timeout: 15000 }); ok(await p.isVisible(`[data-testid=lab-${id}]`), 'lab ' + id + ' renders')
     ok((await p.locator(`[data-testid=lab-${id}] svg, [data-testid=lab-${id}] table, [data-testid=lab-${id}] .toks, [data-testid=lab-${id}] .pipe, [data-testid=lab-${id}] .pix`).count()) >= 1, id + ': has a visual')
     ok(/Limits:/.test(await p.textContent(`[data-testid=lab-${id}]`)), id + ': states its limits')
     if (id === 'desc') { await p.fill('[data-testid=desc-data]', '1, 2, 3, 4, 100'); ok(/mean 22/.test(await p.textContent(`[data-testid=lab-desc]`)), 'desc: mean 22 recalculated'); await p.click('text=Quartiles, IQR'); ok(/100/.test(await p.textContent('[data-testid=lab-desc]')), 'desc: 100 flagged as outlier') }
@@ -214,13 +228,12 @@ await test('every lab renders and responds (no errors)', async () => {
     if (id === 'nlp') ok((await p.locator('[data-testid=tokens] .tok').count()) > 5, 'nlp: tokens')
     if (id === 'cv') { await p.click('.pix button >> nth=0'); ok((await p.locator('[data-testid=fmap]').count()) === 36, 'cv: 6×6 feature map') }
     if (id === 'pipe') { await p.click('text=Retrieval-augmented generation (RAG)'); ok(/source: refund/.test(await p.textContent('[data-testid=rag-answer]')), 'rag: grounded answer cites refund'); await p.fill('[data-testid=rag-q]', 'airspeed of a swallow'); ok(/don.t know/.test(await p.textContent('[data-testid=rag-answer]')), 'rag: abstains when nothing relevant') }
-    await p.click('text=← Curriculum') }
-  await p.click('[data-testid=view-labs]'); await p.click('[data-testid=open-lab-htest]'); await p.screenshot({ path: SHOTS + '/08-lab-htest.png' }); await p.click('text=← Curriculum'); await p.click('[data-testid=view-labs]'); await p.click('[data-testid=open-lab-nn]'); await p.screenshot({ path: SHOTS + '/09-lab-nn.png' })
+    await goHome(p) }
+  await toList(p, 'labs'); await p.click('[data-testid=open-lab-htest]'); await p.screenshot({ path: SHOTS + '/08-lab-htest.png' }); await goHome(p); await toList(p, 'labs'); await p.click('[data-testid=open-lab-nn]'); await p.screenshot({ path: SHOTS + '/09-lab-nn.png' })
   ok(!p.errs.length, 'no page errors in labs: ' + p.errs.join(' | '))
 })
 
-const goHome = p => p.click('text=← Curriculum')
-const code = p => p.evaluate(() => window.monaco.editor.getModels()[0].getValue())
+const code = async p => { await edReady(p); return p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue()) }
 const newProgram = async p => { await p.click('[data-testid=new-program]'); await p.waitForSelector('.monaco-editor', { timeout: 60000 }) }
 const resume = async p => { await p.click('[data-testid=resume-code]', { timeout: 5000 }); await p.waitForSelector('.monaco-editor', { timeout: 60000 }) }
 
@@ -234,11 +247,11 @@ await test('unsaved edits survive going to the curriculum and back', async () =>
 await test('replacing unsaved edits from the curriculum or a lab asks first', async () => {
   const p = await newPage(); await newProgram(p); await setCode(p, 'precious = 123\n'); await goHome(p)
   await p.click('[data-testid=new-program]'); ok(await has(p, '[data-testid=confirm-discard]', 3000), 'new program asks'); await p.click('text=Keep editing', { timeout: 5000 })
-  await p.click('[data-testid=view-examples]'); await p.click('[data-testid=ex-py-if]'); ok(await has(p, '[data-testid=confirm-discard]', 3000), 'example asks'); await p.click('text=Keep editing', { timeout: 5000 })
-  await p.click('[data-testid=view-labs]'); await p.click('[data-testid=open-lab-desc]'); await p.click('[data-testid=lab-desc] .lab-foot button >> nth=0'); ok(await has(p, '[data-testid=confirm-discard]', 3000), 'lab example link asks'); await p.click('text=Keep editing', { timeout: 5000 })
+  await toList(p, 'examples'); await p.click('[data-testid=ex-py-if]'); ok(await has(p, '[data-testid=confirm-discard]', 3000), 'example asks'); await p.click('text=Keep editing', { timeout: 5000 })
+  await toList(p, 'labs'); await p.click('[data-testid=open-lab-desc]'); await p.click('[data-testid=lab-desc] .lab-foot button >> nth=0'); ok(await has(p, '[data-testid=confirm-discard]', 3000), 'lab example link asks'); await p.click('text=Keep editing', { timeout: 5000 })
   await goHome(p); await resume(p); ok((await code(p)) === 'precious = 123\n', 'edit still there after declining')
-  await goHome(p); await p.click('[data-testid=view-examples]'); await p.click('[data-testid=ex-py-if]'); await p.click('[data-testid=confirm-discard]', { timeout: 3000 })
-  ok(await textHas(p, '[data-testid=filename]', /py-if\.py/), 'example opened after confirming'); await p.waitForSelector('.monaco-editor'); ok(!(await code(p)).includes('precious'), 'edit discarded only after confirming')
+  await goHome(p); await toList(p, 'examples'); await p.click('[data-testid=ex-py-if]'); await p.click('[data-testid=confirm-discard]', { timeout: 3000 })
+  ok(await textHas(p, '[data-testid=filename]', /^\s*if_demo\.py/), 'example opened after confirming'); await p.waitForSelector('.monaco-editor'); ok(!(await code(p)).includes('precious'), 'edit discarded only after confirming')
   await goHome(p); await p.click('[data-testid=new-program]'); ok(await textHas(p, '[data-testid=filename]', /untitled\.py/), 'unedited code is replaced without asking')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
@@ -247,7 +260,7 @@ await test('example edits and uploaded data files survive navigation', async () 
   const p = await newPage(); await openExample(p, 'py-if'); await p.waitForSelector('.monaco-editor', { timeout: 60000 })
   await p.setInputFiles('input[accept=".csv,.json,.txt"]', { name: 'mine.csv', mimeType: 'text/csv', buffer: Buffer.from('a\n1\n') })
   await setCode(p, 'print(open("mine.csv").read())\n'); await goHome(p); await resume(p)
-  ok(/py-if\.py/.test(await p.textContent('[data-testid=filename]')), 'file name preserved'); ok(/Data files \(1\)/.test(await p.textContent('.toolbar')), 'data file still listed')
+  ok(/^\s*if_demo\.py/.test(await p.textContent('[data-testid=filename]')), 'file name preserved'); ok(/Data files \(1\)/.test(await p.textContent('.toolbar')), 'data file still listed')
   await runIt(p); ok(await textHas(p, '[data-testid=console]', /a\s*1/), 'program still reads the file')
   await goHome(p); await p.click('[data-testid=new-program]'); await p.click('[data-testid=confirm-discard]', { timeout: 3000 }); ok(await textHas(p, '.toolbar', /Data files \(1\)/), 'data file kept for the next program')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
@@ -269,8 +282,8 @@ await test('closing or reloading the page warns only when there are unsaved edit
 
 await test('a huge integer is shown as a summary, not reported as an error', async () => {
   const p = await newPage(); await newProgram(p); await setCode(p, 'x = 10**5000\nprint("ok")\n'); await runIt(p); await p.click('[aria-label="Last step"]')
-  ok(!/Confirmed Python error/.test(await p.textContent('.wb')), 'no false error'); await p.click('.tabs >> text=Variables'); ok(/about 5001 digits/.test(await p.textContent('[data-testid=variables]')), 'summary shown')
-  await p.click('.tabs >> text=Output Console'); ok(/ok/.test(await p.textContent('[data-testid=console]')), 'program output'); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
+  ok(!/Confirmed Python error/.test(await p.textContent('.wb')), 'no false error'); ok(/about 5001 digits/.test(await p.textContent('[data-testid=variables]')), 'summary shown')
+  await p.click('.tabs >> text=Output'); ok(/ok/.test(await p.textContent('[data-testid=console]')), 'program output'); ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
 // Deleting or blanking a program is an edit too: it must be protected like any other change.
@@ -279,7 +292,7 @@ for (const [label, edit] of [['emptied', ''], ['whitespace-only', '  \n\t\n']]) 
   const original = await code(p); ok(original.trim().length > 0, 'program has code to start with'); await setCode(p, edit)
   ok(await textHas(p, '[data-testid=filename]', /edited/, 3000), 'marked as edited')
   const warns = () => p.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
-  ok(await warns(), 'reload/close warns')
+  await p.waitForFunction(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })), null, { timeout: 3000 }).catch(() => {}) /* passive effects register the handler a tick after the render */; ok(await warns(), 'reload/close warns')
   await goHome(p); await p.click('[data-testid=new-program]'); const asked = await has(p, '[data-testid=confirm-discard]', 3000); ok(asked, 'discard confirmation appears')
   if (!asked) return
   await p.click('text=Keep editing', { timeout: 5000 }); await resume(p); ok((await code(p)) === edit, 'the deletion was not lost: ' + JSON.stringify(await code(p)))
@@ -314,9 +327,9 @@ for (const [name, schedule] of [['the cursor moves', 'move'], ['it gains focus',
         document.activeElement?.blur()
         const editor = window.monaco.editor.getEditors()[0]
         if (how === 'move') editor.setPosition({ lineNumber: 2, column: 2 }); else editor.focus()
-        ;[...document.querySelectorAll('button')].find(b => b.textContent.includes('← Curriculum')).click()
+        ;document.querySelector('a[aria-label="PyLens home"]').click()
       }, schedule)
-      ok(await has(p, '[data-testid=navigator]'), 'back on the curriculum'); await p.waitForTimeout(200)
+      ok(await has(p, '[data-testid=resume-code]'), 'back on the home page'); await p.waitForTimeout(200)
       await resume(p); await p.waitForFunction(() => window.monaco.editor.getEditors().length === 1)
     }
     ok(!p.errs.length, `no page errors: ${p.errs.length} × ${[...new Set(p.errs)].join(' | ')}`)
@@ -325,7 +338,7 @@ for (const [name, schedule] of [['the cursor moves', 'move'], ['it gains focus',
 
 // ---- functional reliability: each of these reproduces a defect from the baseline audit
 const runCode = async (p, code) => { await setCode(p, code); await p.waitForTimeout(100); await p.click('[data-testid=run]'); await finished(p) }
-const consoleTab = p => p.click('.tabs >> text=Output Console')
+const consoleTab = p => p.click('.tabs >> text=Output'), plotsTab = p => p.click('.tabs >> text=Plots')
 const stepCounts = async p => (await p.textContent('[data-testid=stepcount]')).match(/step (\d+)\/(\d+)/).slice(1).map(Number)
 
 await test('sys.exit(0) ends normally; a non-zero exit is still an error', async () => {
@@ -353,7 +366,7 @@ await test('charts appear only once their drawing has completed', async () => {
   const p = await newPage(); await newProgram(p); const figs = 'figure.fig'
   await runCode(p, 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.title("one")\nplt.show()\nplt.bar([1, 2], [3, 4])\nplt.title("two")\nplt.show()\nprint("done")\n')
   ok(!(await p.textContent('.wb')).includes('Possible mistake'), 'plt.title is not flagged')
-  await consoleTab(p)
+  await plotsTab(p)
   const at = async line => { await p.click('[aria-label="First step"]'); for (let i = 0; i < 20 && (await curLine(p)) !== line; i++) await p.click('[data-testid=next]'); await p.waitForTimeout(300); return p.locator(figs).count() }
   for (const run of ['first run', 'second run']) {
     await p.click('[aria-label="First step"]'); ok(await count(p, figs, 0), run + ': no chart at the start')
@@ -361,17 +374,17 @@ await test('charts appear only once their drawing has completed', async () => {
     ok(await at('7') === 1, run + ': second chart not early'); ok(await at('8') === 2, run + ': both after the second show()')
     if (run === 'first run') { await p.click('[data-testid=run]'); await finished(p) }
   }
-  await runCode(p, 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\nprint("no show")\n'); await consoleTab(p)
+  await runCode(p, 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\nprint("no show")\n'); await plotsTab(p)
   await p.click('[aria-label="First step"]'); ok(await count(p, figs, 0), 'without show(): nothing early'); await p.click('[aria-label="Last step"]'); ok(await count(p, figs, 1), 'without show(): drawn at the end')
   for (const [name, code] of [['fails before show()', 'import matplotlib.pyplot as plt\nplt.plot([1, 2])\n1 / 0\nplt.show()\n'], ['draws nothing', 'import matplotlib.pyplot as plt\nfig, ax = plt.subplots()\nprint(1)\n']]) {
-    await runCode(p, code); await consoleTab(p); await p.click('[aria-label="Last step"]'); await p.waitForTimeout(500); ok(await p.locator(figs).count() === 0, name + ': no chart')
+    await runCode(p, code); await plotsTab(p); await p.click('[aria-label="Last step"]'); await p.waitForTimeout(500); ok(await p.locator(figs).count() === 0, name + ': no chart')
   }
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 
 await test('charts: `from matplotlib.pyplot import show` is honoured on the very first run in a fresh worker', async () => {
   const p = await newPage(); await newProgram(p); const figs = 'figure.fig'
-  await runCode(p, 'from matplotlib.pyplot import plot, show\nplot([1, 2])\nprint("before")\nshow()\nprint("after")\n'); await consoleTab(p)
+  await runCode(p, 'from matplotlib.pyplot import plot, show\nplot([1, 2])\nprint("before")\nshow()\nprint("after")\n'); await plotsTab(p)
   await p.click('[aria-label="First step"]')
   for (let i = 0; i < 20 && (await curLine(p)) !== '3'; i++) await p.click('[data-testid=next]')
   await p.waitForTimeout(300); ok(await p.locator(figs).count() === 0, 'no chart before show()')
@@ -382,7 +395,7 @@ await test('charts: `from matplotlib.pyplot import show` is honoured on the very
 })
 
 await test('A/B lab rejects impossible counts and gives no conclusion for them', async () => {
-  const p = await newPage(); await p.click('[data-testid=view-labs]'); await p.click('[data-testid=open-lab-htest]'); await p.click('text=A/B test: conversion rates')
+  const p = await newPage(); await toList(p, 'labs'); await p.click('[data-testid=open-lab-htest]'); await p.click('text=A/B test: conversion rates')
   const lab = '[data-testid=lab-htest] .lab-body', set = async (xa, na, xb, nb) => { for (const [k, v] of [['xa', xa], ['na', na], ['xb', xb], ['nb', nb]]) await p.fill(`[data-testid=ab-${k}]`, v) }
   ok(await textHas(p, '[data-testid=ab-verdict]', /fail to reject|reject the null/), 'default data gives a verdict')
   for (const [args, why] of [[['3000', '2000', '0', '0'], /more conversions \(3000\) than visitors \(2000\)[\s\S]*Group B has no visitors/], [['1', '10', '-1', '10'], /cannot be negative/], [['1.5', '10', '1', '10'], /whole number/], [['', '10', '1', '10'], /enter a number/]]) {
@@ -401,7 +414,7 @@ await test('keyboard: Space and Enter press the focused control; shortcuts work 
     ok(await stepNo(p) === before + 1 && await playing() === 0, `${key} on "Next" advances one step and does not start playback`)
     await p.focus('[data-testid=prev]'); await p.keyboard.press(key); await p.waitForTimeout(200); ok(await stepNo(p) === before && await playing() === 0, `${key} on "Back" goes back`)
   }
-  await p.focus('.tabs >> text=Variables'); await p.keyboard.press('Space'); ok(await has(p, '[data-testid=variables]') && await playing() === 0, 'Space on a tab selects it')
+  await p.focus('.tabs >> text=Step list'); await p.keyboard.press('Space'); ok(await has(p, '[data-testid=timeline]') && await playing() === 0, 'Space on a tab selects it')
   await p.focus('[data-testid=play]'); await p.keyboard.press('Space'); ok(await has(p, '[aria-label=Pause]'), 'Space on Play starts playback'); await p.keyboard.press('Space'); ok(await has(p, '[aria-label=Play]'), 'and stops it (once, not twice)')
   await p.click('[aria-label="First step"]'); await p.evaluate(() => document.activeElement.blur())
   await p.keyboard.press('Space'); ok(await has(p, '[aria-label=Pause]'), 'Space on the page starts playback'); await p.keyboard.press('Space')
@@ -409,10 +422,11 @@ await test('keyboard: Space and Enter press the focused control; shortcuts work 
   await p.keyboard.press('Alt+ArrowRight'); await p.waitForTimeout(200); ok(await stepNo(p) === 2, 'Alt+→ is left to the browser')
   await p.focus('[role=separator]'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(200); ok(await stepNo(p) === 2, 'arrows on the panel divider resize without stepping')
   // real key presses in the editor (setValue would hide a key being swallowed), with the flowchart on screen
+  await p.click('.tabs >> text=Flowchart')
   await setCode(p, 'abc'); await p.waitForTimeout(800); ok(await has(p, '.fc-node'), 'flowchart is showing')
   await p.click('.monaco-editor .view-line', { position: { x: 100, y: 8 } }); await p.keyboard.press('End')
   for (const k of ['Space', 'x', 'Space', 'y', 'Backspace', 'Enter', 'z']) await p.keyboard.press(k)
-  ok(await p.waitForFunction(() => window.monaco.editor.getModels()[0].getValue() === 'abc x \nz', null, { timeout: 5000 }).then(() => true, () => false), 'Space, Backspace and Enter type in the editor: ' + JSON.stringify(await p.evaluate(() => window.monaco.editor.getModels()[0].getValue()))); ok(await playing() === 0, 'and do not start playback')
+  ok(await p.waitForFunction(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue() === 'abc x \nz', null, { timeout: 5000 }).then(() => true, () => false), 'Space, Backspace and Enter type in the editor: ' + JSON.stringify(await p.evaluate(() => window.monaco.editor.getEditors().filter(e => e.getContainerDomNode().isConnected).at(-1).getModel().getValue()))); ok(await playing() === 0, 'and do not start playback')
   ok(!p.errs.length, 'no page errors: ' + p.errs.join(' | '))
 })
 

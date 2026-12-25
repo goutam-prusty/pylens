@@ -29,3 +29,15 @@ Tested for real: Python tracer (95 tests, run under CPython 3.13 and Pyodide's C
 
 ## Legal / attribution
 Curriculum topic names are taken from the DataMites® 2026 brochures to organise teaching material; PyLens is not affiliated with or endorsed by DataMites. React Flow attribution is left visible. Sample datasets are synthetic and contain no real people.
+
+## Product transformation: additional limits and risks
+
+* **Safari and real devices are untested.** Cross-browser tests use Playwright’s Chromium, Firefox and WebKit builds in CI. WebKit automation is not Safari. No physical phone or tablet was used. See `docs/BROWSERS.md`.
+* **No screen reader was run.** Accessibility is checked with axe-core, keyboard journeys and review of roles and names, not with NVDA, JAWS, VoiceOver or TalkBack. See `docs/ACCESSIBILITY.md` for third-party limits (Monaco, React Flow).
+* **Saved work lives in this browser only** (localStorage, about 2 MB per project). Clearing site data deletes it. There is no sync or export of all projects at once; each project can be downloaded from Saved work.
+* **Practice checks run in the browser** against the learner’s program. They verify behaviour for the listed assertions, not style or efficiency, and a determined learner can read the solution from the page source.
+* **Ecosystem claims are verified for the pinned Pyodide version** (`npm run test:packages`). A different Pyodide release may change which packages are ready.
+* **Not available in the browser runtime:** real threads and processes, `asyncio.run`, network access, PyTorch, TensorFlow, Transformers. The app states this on the relevant pages. Cybersecurity content is limited to defensive, educational material that runs offline.
+* **Memory.** Loading the whole scientific stack in one session can exhaust browser memory; packages load on demand and a stopped run restarts the runtime.
+* **Labels changed.** Explanation levels are now Plain / Standard / Technical (were Beginner / Student / Teacher), “Quiz me” is “Predict each branch”, and “Teaching notes” are “Notes”.
+* Security follow-ups #8 and #10 are unchanged and remain open and separate. Issue #11 remains open.

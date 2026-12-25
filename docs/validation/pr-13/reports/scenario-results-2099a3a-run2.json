@@ -1,0 +1,351 @@
+{
+ "browser": "chromium",
+ "version": "158.0.8127.107",
+ "results": [
+  {
+   "t": "S1 first visit: initial workbench state",
+   "msg": "Run and Step through are visible",
+   "pass": true
+  },
+  {
+   "t": "S1 first visit: initial workbench state",
+   "msg": "no trace bar yet",
+   "pass": true
+  },
+  {
+   "t": "S1 first visit: initial workbench state",
+   "msg": "guide explains the two ways to run",
+   "pass": true
+  },
+  {
+   "t": "S1 first visit: initial workbench state",
+   "msg": "runtime state is stated (loading, then ready)",
+   "pass": true
+  },
+  {
+   "t": "S1 first visit: initial workbench state",
+   "msg": "runtime becomes ready without a click",
+   "pass": true
+  },
+  {
+   "t": "S1 first visit: initial workbench state",
+   "msg": "untitled.py is open",
+   "pass": true
+  },
+  {
+   "t": "S2 run and inspect the completed result",
+   "msg": "lands on the finished program (17/17)",
+   "pass": true
+  },
+  {
+   "t": "S2 run and inspect the completed result",
+   "msg": "printed output is shown",
+   "pass": true
+  },
+  {
+   "t": "S2 run and inspect the completed result",
+   "msg": "variables and call stack are shown",
+   "pass": true
+  },
+  {
+   "t": "S3 step through from the beginning: Back, Next, Play, slider, Predict",
+   "msg": "starts on step 1",
+   "pass": true
+  },
+  {
+   "t": "S3 step through from the beginning: Back, Next, Play, slider, Predict",
+   "msg": "Back is disabled on step 1",
+   "pass": true
+  },
+  {
+   "t": "S3 step through from the beginning: Back, Next, Play, slider, Predict",
+   "msg": "Next → 2",
+   "pass": true
+  },
+  {
+   "t": "S3 step through from the beginning: Back, Next, Play, slider, Predict",
+   "msg": "Back → 1",
+   "pass": true
+  },
+  {
+   "t": "S3 step through from the beginning: Back, Next, Play, slider, Predict",
+   "msg": "slider jumps to the middle",
+   "pass": true
+  },
+  {
+   "t": "S3 step through from the beginning: Back, Next, Play, slider, Predict",
+   "msg": "Play advances by itself",
+   "pass": true
+  },
+  {
+   "t": "S3 step through from the beginning: Back, Next, Play, slider, Predict",
+   "msg": "Pause holds the step",
+   "pass": true
+  },
+  {
+   "t": "S3 step through from the beginning: Back, Next, Play, slider, Predict",
+   "msg": "Predict asks about the branch",
+   "pass": true
+  },
+  {
+   "t": "S3 step through from the beginning: Back, Next, Play, slider, Predict",
+   "msg": "answer is checked against what Python did",
+   "pass": true
+  },
+  {
+   "t": "S4 several Matplotlib figures and the Plots experience",
+   "msg": "Plots opens by itself",
+   "pass": true
+  },
+  {
+   "t": "S4 several Matplotlib figures and the Plots experience",
+   "msg": "three figures are counted",
+   "pass": true
+  },
+  {
+   "t": "S4 several Matplotlib figures and the Plots experience",
+   "msg": "newest first, with its title",
+   "pass": true
+  },
+  {
+   "t": "S4 several Matplotlib figures and the Plots experience",
+   "msg": "navigate back to figure 1",
+   "pass": true
+  },
+  {
+   "t": "S4 several Matplotlib figures and the Plots experience",
+   "msg": "description present",
+   "pass": true
+  },
+  {
+   "t": "S4 several Matplotlib figures and the Plots experience",
+   "msg": "a real raster chart is displayed (454px natural, 216px shown)",
+   "pass": true
+  },
+  {
+   "t": "S4 several Matplotlib figures and the Plots experience",
+   "msg": "zoom to 150%",
+   "pass": true
+  },
+  {
+   "t": "S4 several Matplotlib figures and the Plots experience",
+   "msg": "stepping back to step 1 removes charts that have not been drawn yet",
+   "pass": true
+  },
+  {
+   "t": "S4 several Matplotlib figures and the Plots experience",
+   "msg": "and they return at the end",
+   "pass": true
+  },
+  {
+   "t": "S5 error in a helper file: navigate to the right file and line, fix, rerun",
+   "msg": "an \"Open helper.py\" button is offered",
+   "pass": true
+  },
+  {
+   "t": "S5 error in a helper file: navigate to the right file and line, fix, rerun",
+   "msg": "it names the helper file and line: Open helper.py, line 2",
+   "pass": true
+  },
+  {
+   "t": "S5 error in a helper file: navigate to the right file and line, fix, rerun",
+   "msg": "helper.py becomes the open file",
+   "pass": true
+  },
+  {
+   "t": "S5 error in a helper file: navigate to the right file and line, fix, rerun",
+   "msg": "the helper source is showing",
+   "pass": true
+  },
+  {
+   "t": "S5 error in a helper file: navigate to the right file and line, fix, rerun",
+   "msg": "line 2 is in view (cursor line 1)",
+   "pass": true
+  },
+  {
+   "t": "S5 error in a helper file: navigate to the right file and line, fix, rerun",
+   "msg": "rerun prints None",
+   "pass": true
+  },
+  {
+   "t": "S5 error in a helper file: navigate to the right file and line, fix, rerun",
+   "msg": "the error is gone",
+   "pass": true
+  },
+  {
+   "t": "S6 multi-file project: create, rename, save, download, reopen, recent",
+   "msg": "file renamed",
+   "pass": true
+  },
+  {
+   "t": "S6 multi-file project: create, rename, save, download, reopen, recent",
+   "msg": "renamed module imports and runs",
+   "pass": true
+  },
+  {
+   "t": "S6 multi-file project: create, rename, save, download, reopen, recent",
+   "msg": "saved state is shown",
+   "pass": true
+  },
+  {
+   "t": "S6 multi-file project: create, rename, save, download, reopen, recent",
+   "msg": "download all gives both files: untitled.py,greeter.py",
+   "pass": true
+  },
+  {
+   "t": "S6 multi-file project: create, rename, save, download, reopen, recent",
+   "msg": "download one file",
+   "pass": true
+  },
+  {
+   "t": "S6 multi-file project: create, rename, save, download, reopen, recent",
+   "msg": "saved list",
+   "pass": true
+  },
+  {
+   "t": "S6 multi-file project: create, rename, save, download, reopen, recent",
+   "msg": "project listed with 2 files",
+   "pass": true
+  },
+  {
+   "t": "S6 multi-file project: create, rename, save, download, reopen, recent",
+   "msg": "reopened with both files",
+   "pass": true
+  },
+  {
+   "t": "S6 multi-file project: create, rename, save, download, reopen, recent",
+   "msg": "reopened project runs",
+   "pass": true
+  },
+  {
+   "t": "S6 multi-file project: create, rename, save, download, reopen, recent",
+   "msg": "it is listed under Recent",
+   "pass": true
+  },
+  {
+   "t": "S7 dense nested loop: flowchart and step list",
+   "msg": "11 flowchart nodes",
+   "pass": true
+  },
+  {
+   "t": "S7 dense nested loop: flowchart and step list",
+   "msg": "large-flowchart note is shown",
+   "pass": true
+  },
+  {
+   "t": "S7 dense nested loop: flowchart and step list",
+   "msg": "labels are at a readable zoom: 0.60",
+   "pass": true
+  },
+  {
+   "t": "S7 dense nested loop: flowchart and step list",
+   "msg": "Fit shows the whole program (zoom 0.45)",
+   "pass": true
+  },
+  {
+   "t": "S7 dense nested loop: flowchart and step list",
+   "msg": "Step list shows 498 rows for 249 steps",
+   "pass": true
+  },
+  {
+   "t": "S7 dense nested loop: flowchart and step list",
+   "msg": "no page errors: ",
+   "pass": true
+  },
+  {
+   "t": "S8 phone: code, results, error and plots",
+   "msg": "no horizontal overflow on Code",
+   "pass": true
+  },
+  {
+   "t": "S8 phone: code, results, error and plots",
+   "msg": "run ends on Plots",
+   "pass": true
+  },
+  {
+   "t": "S8 phone: code, results, error and plots",
+   "msg": "no overflow on Plots",
+   "pass": true
+  },
+  {
+   "t": "S8 phone: code, results, error and plots",
+   "msg": "Output tab has the printed text",
+   "pass": true
+  },
+  {
+   "t": "S8 phone: code, results, error and plots",
+   "msg": "error is named on the phone",
+   "pass": true
+  },
+  {
+   "t": "S8 phone: code, results, error and plots",
+   "msg": "no overflow on the error",
+   "pass": true
+  },
+  {
+   "t": "S9 keyboard only: order, activation, menus, dialogs, focus visibility",
+   "msg": "Run reached by Tab after 11 stops from the top of the page",
+   "pass": true
+  },
+  {
+   "t": "S9 keyboard only: order, activation, menus, dialogs, focus visibility",
+   "msg": "Run shows a visible focus indicator",
+   "pass": true
+  },
+  {
+   "t": "S9 keyboard only: order, activation, menus, dialogs, focus visibility",
+   "msg": "Enter runs",
+   "pass": true
+  },
+  {
+   "t": "S9 keyboard only: order, activation, menus, dialogs, focus visibility",
+   "msg": "Step through is next",
+   "pass": true
+  },
+  {
+   "t": "S9 keyboard only: order, activation, menus, dialogs, focus visibility",
+   "msg": "Enter on Step through waits on step 1",
+   "pass": true
+  },
+  {
+   "t": "S9 keyboard only: order, activation, menus, dialogs, focus visibility",
+   "msg": "Next with Enter moves two steps",
+   "pass": true
+  },
+  {
+   "t": "S9 keyboard only: order, activation, menus, dialogs, focus visibility",
+   "msg": "Project menu opens",
+   "pass": true
+  },
+  {
+   "t": "S9 keyboard only: order, activation, menus, dialogs, focus visibility",
+   "msg": "arrow moves into items",
+   "pass": true
+  },
+  {
+   "t": "S9 keyboard only: order, activation, menus, dialogs, focus visibility",
+   "msg": "Escape returns focus to the Project button",
+   "pass": true
+  },
+  {
+   "t": "S9 keyboard only: order, activation, menus, dialogs, focus visibility",
+   "msg": "Ctrl+Enter inside the editor runs",
+   "pass": true
+  },
+  {
+   "t": "S9 keyboard only: order, activation, menus, dialogs, focus visibility",
+   "msg": "dialog opens from the keyboard",
+   "pass": true
+  },
+  {
+   "t": "S9 keyboard only: order, activation, menus, dialogs, focus visibility",
+   "msg": "focus stays inside the dialog",
+   "pass": true
+  },
+  {
+   "t": "S9 keyboard only: order, activation, menus, dialogs, focus visibility",
+   "msg": "Escape returns focus to Expand",
+   "pass": true
+  }
+ ]
+}

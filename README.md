@@ -1,24 +1,21 @@
 # PyLens — a visual laboratory for Python, statistics, data science and AI
 
-PyLens helps a teacher *show* how a program runs, how data is transformed, how a statistical idea works, and how a model learns, entirely in the browser. **Nothing is uploaded: code, datasets and results never leave the page.** No backend, no database, no API keys, no paid services. Deploys on Vercel Hobby.
+PyLens is a place to **learn Python, understand what a program does, experiment, and work on small real projects**, entirely in the browser. Real CPython 3.12 runs through Pyodide in a Web Worker; **nothing is uploaded**. No backend, no accounts, no API keys. Deploys on Vercel Hobby.
 
-The teaching material is organised around the **DataMites 2026 brochures** (Certified Data Analyst, Certified Data Scientist, AI Engineer). Pick a programme, find a topic, open a runnable example or an interactive lab. `CURRICULUM_COVERAGE.md` lists every brochure topic with what PyLens *really* offers for it today (including the 142 topics it does **not** support yet).
+It is for beginners and experienced developers, data and ML practitioners, teachers and interview preparation alike. See `docs/ARCHITECTURE.md` for how it is organised and how to add topics, and `docs/ACCESSIBILITY.md` and `docs/BROWSERS.md` for accessibility and browser support.
 
 ## What is in the box
 
-| Area | What it does |
+| Section | What it offers |
 |---|---|
-| **Code lab** | Monaco editor · upload / drag-drop / paste `.py` · edit before running · confirmation before discarding edits |
-| **Interactive flowchart** | Built from the program's AST (React Flow + dagre). Start/End, steps, input, output, if (True/False), for/while (loop-back arrows, round counters), functions (own scope box, call/return arrows), try/except, break/continue, return, raise. Active node + animated arrow, branch chosen vs skipped, synchronised with the editor line, timeline and variables. Step back restores the exact earlier state |
-| **Execution map** | The journey so far as chips with branch/loop labels, plus "came from / now / possible next / branch chosen / loop round / function / skipped" |
-| **Explanations** | Deterministic rules (no AI service) at three levels: Beginner, Student, Teacher (misconceptions + questions to ask). Covers assignment, arithmetic, comparisons, conditions, loops, calls, parameters, returns, collections, aliasing, mutability, exceptions, input/output |
-| **Error Inspector** | Confirmed Python error (type, line, code, what Python tried, why it failed, plain words, likely fix, side-by-side corrected line, lesson, what completed / did not). Suggested fixes are applied **only when clicked** and can be undone. Static "possible mistakes" (e.g. `input()` compared with a number) are labelled as hints, never as errors |
-| **Variables / Memory / Data** | Type, value, previous → new, mutable vs immutable, shared-object (alias) arrows. **pandas DataFrames, Series and NumPy arrays are shown as tables** with shape changes and missing-value counts. Real Matplotlib figures appear in the console |
-| **Timeline & learning mode** | Every event listed and clickable, colour strip with the error marked; optional "Quiz me" asks you to predict which branch Python takes |
-| **Live `input()`** | Steps stream from the worker, so state is visible while paused for input; the Python stack is preserved on resume |
-| **Presentation mode** | Large code and flowchart, big explanation, toggles for variables / output / path, full-screen labs |
-| **16 interactive labs** | Descriptive statistics · normal distribution · correlation & regression · probability, Bayes, binomial · sampling & confidence intervals · hypothesis tests, A/B tests, error types & power · gradient descent, vectors, similarity · regression residuals & over/under-fitting · classification threshold & confusion matrix · k-means · decision tree & k-NN · time-series validation · neural network (trainable) · image convolution & IoU · tokens, TF-IDF, toy attention · ML / RAG / agent pipelines with real retrieval |
-| **85 runnable examples** | Python Foundation, statistics, NumPy, pandas, visualisation, ML (scikit-learn, XGBoost, LightGBM), forecasting (statsmodels), SQL (SQLite), AI-engineering stand-ins. 8 synthetic datasets in `public/datasets` |
+| **Learn** | 18 topics in three groups (language, engineering, data) from fundamentals to internals, ordered runnable lessons, 5 suggested paths, 16 interactive labs, 115 runnable examples |
+| **Workbench** | Monaco editor with multiple project files and imports between them, step-through tracing, interactive flowchart, variables, memory and call stack, timeline, Error Inspector (names the file and line), CSV/JSON data files, real Matplotlib charts with text descriptions, save and reopen in this browser, draft autosave |
+| **Reference** | 102 entries: concepts, built-ins, standard library, idioms, and 19 common errors, each with a failing snippet, the cause and the fix. Every snippet is run in CI |
+| **Practice** | 39 exercises, debugging tasks, challenges and code reviews that are checked in your browser, plus 4 guided multi-file projects |
+| **Ecosystem** | 13 practical domains (data analysis, statistics, ML, databases, algorithms, scientific, web, automation, testing, security, NLP, AI) with the status of every package verified against the real runtime: ready, partial or unavailable |
+| **Search** | Ctrl/⌘ K finds topics, lessons, reference, errors, exercises, packages and labs |
+
+What does not run in a browser (network, threads, PyTorch, TensorFlow) is stated on each page and on `/about`; see `LIMITATIONS.md`.
 
 ### Four kinds of "real"
 Every lab and example is labelled. **Actual Python execution** = real CPython/NumPy/pandas/SciPy/scikit-learn run in the browser. **Interactive visualization** = real numbers computed in TypeScript (tested against SciPy/NumPy). **Guided simulation** = a clearly labelled stand-in. **Concept only** / **Not yet supported** are shown as such. A simulation is never presented as a model result.
@@ -46,7 +43,9 @@ public/worker.js       Pyodide worker (packages, files, blocking input)
 public/datasets/       synthetic sample data (scripts/make_datasets.py regenerates it)
 src/lib/               derive (path logic), explain, errors, graph layout, stats/ml/nlp maths, curriculum matrix, examples
 src/labs/              interactive labs + metadata
-src/components/        Workbench, Flowchart, Panels, Navigator, Memory, CodeEditor
+src/components/        Shell, Providers, ui (dialog/menu/tabs), Workbench, Flowchart, Panels, Memory, CodeEditor
+src/content/           topics, reference, practice, domains (data; see docs/ARCHITECTURE.md)
+docs/                  ARCHITECTURE, ACCESSIBILITY, BROWSERS
 tests/                 Python, TypeScript and browser tests (see below)
 CURRICULUM_COVERAGE.md generated by `npm run report` from src/lib/curriculum.ts
 ```
@@ -60,12 +59,16 @@ npm run lint && npx tsc --noEmit && npm run build
 
 # the real runtime. Downloads the Pyodide release once (about 300 MB) into .cache/; needs `tar` on PATH
 npm run setup:pyodide
+npm run test:content    # every reference snippet and every exercise solution/starter, in real Pyodide
+npm run test:packages   # every package status claim in the Ecosystem section (slow: one Pyodide per domain)
 npm run test:examples   # runs every teaching example; `npm run test:examples -- py-` runs a subset
 
 # browser tests, against a production build
-npx playwright install chromium
+npx playwright install chromium firefox webkit   # BROWSER=chromium|firefox|webkit picks the engine
 npm run build && npx next start -p 3100     # leave running, then in a second terminal:
-npm run test:e2e        # screenshots and e2e-results.json go to e2e-output/
+npm run test:e2e        # regression suite. screenshots and e2e-results.json go to e2e-output/
+npm run test:journeys   # user journeys and failure scenarios
+npm run test:a11y       # axe-core audit of every screen, both themes, desktop and phone
 npm run test:cdn        # same server; checks the files cdn.jsdelivr.net actually delivers (needs network)
 ```
 GitHub Actions (`.github/workflows/ci.yml`) runs all of the above for pull requests and pushes to `main`.

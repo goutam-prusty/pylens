@@ -3,7 +3,7 @@
 out/
 dist/
 build/
-coverage/
+/coverage/
 .cache/
 *.log
 .env

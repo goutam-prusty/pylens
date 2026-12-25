@@ -1,0 +1,41 @@
+{
+ "browser": "chromium",
+ "version": "158.0.8127.107",
+ "results": [
+  {
+   "t": "S8 phone: code, results, error and plots",
+   "msg": "no horizontal overflow on Code",
+   "pass": true
+  },
+  {
+   "t": "S8 phone: code, results, error and plots",
+   "msg": "run ends on Plots",
+   "pass": true
+  },
+  {
+   "t": "S8 phone: code, results, error and plots",
+   "msg": "no overflow on Plots",
+   "pass": true
+  },
+  {
+   "t": "S8 phone: code, results, error and plots",
+   "msg": "Output tab has the printed text",
+   "pass": true
+  },
+  {
+   "t": "S8 phone: code, results, error and plots",
+   "msg": "the file name is readable on a phone, not cut to a stub: untitled.py • edited",
+   "pass": false
+  },
+  {
+   "t": "S8 phone: code, results, error and plots",
+   "msg": "error is named on the phone",
+   "pass": true
+  },
+  {
+   "t": "S8 phone: code, results, error and plots",
+   "msg": "no overflow on the error",
+   "pass": true
+  }
+ ]
+}
