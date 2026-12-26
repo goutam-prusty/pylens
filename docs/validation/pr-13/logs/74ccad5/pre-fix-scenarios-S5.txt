@@ -1,0 +1,9 @@
+browser engine: chromium 158.0.8127.107
+   ✗ S5 error in a helper file: navigate to the right file and line, fix, rerun → the cursor is placed on line 2
+   ✗ S5 error in a helper file: navigate to the right file and line, fix, rerun → line 2 is marked as the failing line
+   diag: url=/workbench html.class="" dark.matches=false body=Skip to main content PyLens Learn Workbench Reference Practice Ecosystem ⌕ Search Ctrl K ☾ ⚙ Workbench ▶ Run Step through untitled.py • edited Python runs in your browser 🗂 Data files Save… Project ▾ Present ⏮ ◀ Back ⏵ Play Next ▶ ⏭ step 5
+✗ S5 error in a helper file: navigate to the right file and line, fix, rerun (6.7s)
+
+chromium: 7/9 checks passed
+  FAILED: S5 error in a helper file: navigate to the right file and line, fix, rerun → the cursor is placed on line 2
+  FAILED: S5 error in a helper file: navigate to the right file and line, fix, rerun → line 2 is marked as the failing line

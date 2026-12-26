@@ -1,0 +1,75 @@
+
+> pylens@2.0.0 build
+> next build
+
+   ▲ Next.js 15.5.31
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 8.6s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/326) ...
+   Generating static pages (81/326) 
+   Generating static pages (162/326) 
+   Generating static pages (244/326) 
+ ✓ Generating static pages (326/326)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ○ /                                    1.23 kB         214 kB
+├ ○ /_not-found                            992 B         104 kB
+├ ○ /about                               3.15 kB         110 kB
+├ ○ /ecosystem                             180 B         111 kB
+├ ● /ecosystem/[id]                        180 B         111 kB
+├   ├ /ecosystem/data-analysis
+├   ├ /ecosystem/numpy-scientific
+├   ├ /ecosystem/statistics
+├   └ [+10 more paths]
+├ ○ /examples                            2.13 kB         215 kB
+├ ● /examples/[id]                       1.24 kB         214 kB
+├   ├ /examples/py-hello
+├   ├ /examples/py-env
+├   ├ /examples/py-vars
+├   └ [+112 more paths]
+├ ○ /labs                                3.15 kB         110 kB
+├ ● /labs/[id]                           26.5 kB         239 kB
+├   ├ /labs/desc
+├   ├ /labs/normal
+├   ├ /labs/corr
+├   └ [+13 more paths]
+├ ○ /learn                               1.39 kB         214 kB
+├ ● /learn/[topic]                       1.39 kB         214 kB
+├   ├ /learn/fundamentals
+├   ├ /learn/types-operators
+├   ├ /learn/control-flow
+├   └ [+15 more paths]
+├ ○ /learn/coverage                      15.4 kB         228 kB
+├ ● /paths/[id]                          1.38 kB         214 kB
+├   ├ /paths/python-from-zero
+├   ├ /paths/python-for-developers
+├   ├ /paths/interview-algorithms
+├   └ [+2 more paths]
+├ ○ /practice                            1.96 kB         215 kB
+├ ● /practice/[id]                       1.24 kB         214 kB
+├   ├ /practice/ex-greet
+├   ├ /practice/ex-count-evens
+├   ├ /practice/ex-input-average
+├   └ [+40 more paths]
+├ ○ /projects                            1.43 kB         214 kB
+├ ○ /reference                           1.19 kB         134 kB
+├ ● /reference/[id]                      1.24 kB         214 kB
+├   ├ /reference/variables-and-names
+├   ├ /reference/mutability
+├   ├ /reference/truthiness
+├   └ [+99 more paths]
+└ ○ /workbench                           1.71 kB         214 kB
++ First Load JS shared by all             103 kB
+  ├ chunks/255-7494a9ede854e6b1.js       46.6 kB
+  ├ chunks/4bd1b696-c023c6e3521b1417.js  54.2 kB
+  └ other shared chunks (total)          2.51 kB
+
+
+○  (Static)  prerendered as static content
+●  (SSG)     prerendered as static HTML (uses generateStaticParams)
+

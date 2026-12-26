@@ -1,0 +1,4 @@
+browser engine: chromium 158.0.8127.107
+✓ S8 phone: code, results, error and plots (10.1s)
+
+chromium: 7/7 checks passed

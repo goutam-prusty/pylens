@@ -1,0 +1,36 @@
+npm-ci	0	2026-12-24T02:09:34Z	11s	npm ci
+setup-pyodide	0	2026-12-24T02:10:42Z	64s	npm run setup:pyodide
+pw-install-all	1	2026-12-24T02:10:45Z	3s	npx playwright install chromium firefox webkit
+test-py	1	2026-12-24T02:11:03Z	3s	npm run test:py
+test-js	0	2026-12-24T02:11:10Z	7s	npm run test:js
+lint	0	2026-12-24T02:11:14Z	4s	npm run lint
+tsc	0	2026-12-24T02:11:22Z	8s	npx tsc --noEmit
+test-py-312-13	0	2026-12-24T02:12:03Z	4s	npm run test:py
+build	0	2026-12-24T02:12:40Z	35s	npm run build
+test-examples	0	2026-12-24T02:13:21Z	41s	npm run test:examples
+test-content	0	2026-12-24T02:13:38Z	15s	npm run test:content
+test-packages	0	2026-12-24T02:16:12Z	154s	npm run test:packages
+test-cdn	1	2026-12-24T02:16:13Z	1s	npm run test:cdn
+test-cdn	1	2026-12-24T02:17:48Z	91s	npm run test:cdn
+e2e-chromium	0	2026-12-24T02:21:19Z	207s	npm run test:e2e
+journeys-chromium	0	2026-12-24T02:23:53Z	154s	npm run test:journeys
+a11y-chromium	0	2026-12-24T02:27:31Z	218s	npm run test:a11y
+scenarios-chromium	1	2026-12-24T02:32:20Z	96s	SHOTS=/home/claude/validate/evidence/screens BROWSER=chromium node tests/scenarios.mjs
+scenarios-chromium-run2	0	2026-12-24T02:34:06Z	98s	SHOTS=/home/claude/validate/evidence/screens BROWSER=chromium node tests/scenarios.mjs
+pre-fix-scenarios-S5	1	2026-12-24T07:11:43Z	7s	ONLY=S5 SHOTS=/home/claude/validate/evidence/prefix BROWSER=chromium node tests/scenarios.mjs
+pre-fix-scenarios-S8	0	2026-12-24T07:11:54Z	11s	ONLY=S8 SHOTS=/home/claude/validate/evidence/prefix BROWSER=chromium node tests/scenarios.mjs
+pre-fix-scenarios-S8b	0	2026-12-24T07:12:15Z	8s	ONLY=S8 SHOTS=/home/claude/validate/evidence/prefix BROWSER=chromium node tests/scenarios.mjs
+pre-fix-scenarios-S8b	1	2026-12-24T07:12:27Z	0s	ONLY=S8 SHOTS=/home/claude/validate/evidence/prefix BROWSER=chromium node pylens/tests/scenarios.mjs
+pre-fix-scenarios-S8b	1	2026-12-24T07:12:47Z	10s	ONLY=S8 SHOTS=/home/claude/validate/evidence/prefix BROWSER=chromium node tests/scenarios.mjs
+lint-fix	0	2026-12-24T07:12:51Z	1s	npm run lint
+tsc-fix	0	2026-12-24T07:12:54Z	3s	npx tsc --noEmit
+build-fix	0	2026-12-24T07:13:28Z	34s	npm run build
+scenarios-fix	1	2026-12-24T07:15:22Z	107s	SHOTS=/home/claude/validate/evidence/screens2 BROWSER=chromium node tests/scenarios.mjs
+scenarios-S8-fix-1	0	2026-12-24T07:15:41Z	10s	ONLY=S8 SHOTS=/home/claude/validate/evidence/screens2 BROWSER=chromium node tests/scenarios.mjs
+scenarios-S8-fix-2	0	2026-12-24T07:15:52Z	11s	ONLY=S8 SHOTS=/home/claude/validate/evidence/screens2 BROWSER=chromium node tests/scenarios.mjs
+scenarios-S8-fix-3	0	2026-12-24T07:16:02Z	10s	ONLY=S8 SHOTS=/home/claude/validate/evidence/screens2 BROWSER=chromium node tests/scenarios.mjs
+scenarios-fix-run2	0	2026-12-24T07:17:49Z	99s	SHOTS=/home/claude/validate/evidence/screens2 BROWSER=chromium node tests/scenarios.mjs
+e2e-chromium-final	0	2026-12-24T07:21:09Z	200s	BROWSER=chromium npm run test:e2e
+journeys-chromium-final	0	2026-12-24T07:23:24Z	133s	npm run test:journeys
+a11y-chromium-final	0	2026-12-24T07:26:45Z	201s	npm run test:a11y
+test-js-final	0	2026-12-24T07:26:53Z	8s	npm run test:js

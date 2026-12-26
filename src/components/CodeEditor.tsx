@@ -7,9 +7,9 @@ import { lintMessage } from '@/lib/errors'
 
 loader.config({ paths: { vs: monacoBase() } })
 
-export interface EdProps { value: string; path?: string; onChange: (v: string) => void; readOnly: boolean; dark: boolean; cur: number | null; prev: number | null; err: number | null; syntax: PyError | null; lint: LintItem[]; fontSize: number }
+export interface EdProps { value: string; path?: string; onChange: (v: string) => void; readOnly: boolean; dark: boolean; cur: number | null; prev: number | null; err: number | null; syntax: PyError | null; lint: LintItem[]; fontSize: number; goto?: { line: number; n: number } | null }
 export default function CodeEditor(p: EdProps) {
-  const ed = useRef<Parameters<OnMount>[0] | null>(null), mo = useRef<Parameters<OnMount>[1] | null>(null), deco = useRef<ReturnType<Parameters<OnMount>[0]['createDecorationsCollection']> | null>(null)
+  const ed = useRef<Parameters<OnMount>[0] | null>(null), mo = useRef<Parameters<OnMount>[1] | null>(null), deco = useRef<ReturnType<Parameters<OnMount>[0]['createDecorationsCollection']> | null>(null), lastGoto = useRef(0)
   const onMount: OnMount = (e, m) => { ed.current = e; mo.current = m; deco.current = e.createDecorationsCollection([]); paint() }
   const paint = () => {
     const e = ed.current, m = mo.current; if (!e || !m || !deco.current) return
@@ -19,6 +19,7 @@ export default function CodeEditor(p: EdProps) {
     if (p.err && p.err !== p.cur) d.push({ range: R(p.err), options: { isWholeLine: true, className: 'ed-err', glyphMarginClassName: 'ed-g-err' } })
     deco.current.set(d as never)
     if (p.cur) e.revealLineInCenterIfOutsideViewport(p.cur)
+    if (p.goto && p.goto.n !== lastGoto.current) { lastGoto.current = p.goto.n; e.setPosition({ lineNumber: p.goto.line, column: 1 }); e.revealLineInCenter(p.goto.line); e.focus() }
     const mk = [] as { severity: number; message: string; startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number }[]
     if (p.syntax?.line) mk.push({ severity: m.MarkerSeverity.Error, message: `${p.syntax.type}: ${p.syntax.msg}`, startLineNumber: p.syntax.line, startColumn: p.syntax.col ?? 1, endLineNumber: p.syntax.endLine ?? p.syntax.line, endColumn: p.syntax.endCol ?? 1000 })
     for (const l of p.lint) mk.push({ severity: m.MarkerSeverity.Info, message: lintMessage(l), startLineNumber: l.line, startColumn: 1, endLineNumber: l.end, endColumn: 1000 })

@@ -1,0 +1,6 @@
+
+> pylens@2.0.0 setup:pyodide
+> node scripts/setup_pyodide.mjs
+
+Downloading https://github.com/pyodide/pyodide/releases/download/0.26.4/pyodide-0.26.4.tar.bz2
+Pyodide 0.26.4 is ready in /home/claude/validate/pylens/.cache/pyodide

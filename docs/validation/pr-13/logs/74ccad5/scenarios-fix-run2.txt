@@ -1,0 +1,12 @@
+browser engine: chromium 158.0.8127.107
+✓ S1 first visit: initial workbench state (4.1s)
+✓ S2 run and inspect the completed result (4.0s)
+✓ S3 step through from the beginning: Back, Next, Play, slider, Predict (43.0s)
+✓ S4 several Matplotlib figures and the Plots experience (9.1s)
+✓ S5 error in a helper file: navigate to the right file and line, fix, rerun (4.9s)
+✓ S6 multi-file project: create, rename, save, download, reopen, recent (9.0s)
+✓ S7 dense nested loop: flowchart and step list (5.9s)
+✓ S8 phone: code, results, error and plots (8.8s)
+✓ S9 keyboard only: order, activation, menus, dialogs, focus visibility (9.7s)
+
+chromium: 72/72 checks passed

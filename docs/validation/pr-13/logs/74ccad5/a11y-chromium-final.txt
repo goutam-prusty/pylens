@@ -1,0 +1,15 @@
+
+> pylens@2.0.0 test:a11y
+> node tests/a11y.mjs
+
+browser engine: chromium 158.0.8127.107
+✓ axe: content pages · light · desktop (13.7s)
+✓ axe: workbench, dialogs and palette · light · desktop (50.9s)
+✓ axe: content pages · dark · desktop (13.8s)
+✓ axe: workbench, dialogs and palette · dark · desktop (51.6s)
+✓ axe: content pages · light · phone (14.3s)
+✓ axe: workbench, dialogs and palette · light · phone (19.9s)
+✓ axe: content pages · dark · phone (15.3s)
+✓ axe: workbench, dialogs and palette · dark · phone (20.7s)
+
+chromium: 168/168 checks passed

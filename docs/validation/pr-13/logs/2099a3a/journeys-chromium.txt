@@ -1,0 +1,32 @@
+
+> pylens@2.0.0 test:journeys
+> node tests/journeys.mjs
+
+browser engine: chromium 158.0.8127.107
+✓ journey 1 · beginner: discover, open a lesson, run it, hit an error, fix it (5.6s)
+✓ journey 2 · independent learner: experiment, save, close, reopen, delete (9.2s)
+✓ journey 2b · unsaved work is autosaved as a draft and offered after a restart (5.2s)
+✓ journey 3 · developer: multi-file program, runs, import error names the file and line (5.6s)
+✓ journey 4 · data analyst: dataset + real Matplotlib chart with a text alternative (9.7s)
+✓ journey 5 · advanced topic: generators step through, async limits are explained honestly (10.2s)
+✓ journey 6 · keyboard only: skip link, search, tabs, menus, dialogs, focus return (5.3s)
+✓ journey 7 · small screen: every major page fits, menu works, workbench is usable (7.4s)
+✓ exercise: wrong answer explained, hints, check passes, progress remembered (5.0s)
+✓ failure: syntax error is explained, not a crash (5.0s)
+✓ failure: unsupported package gives an understandable message (4.8s)
+✓ failure: infinite loop stops, runtime recovers (5.4s)
+✓ failure: very large output stays responsive (5.0s)
+✓ failure: restarting a run mid-flight and removing a data file (7.3s)
+✓ failure: Python runtime cannot be downloaded (2.0s)
+✓ persistence: refresh keeps settings; theme follows system by default and can be overridden (0.9s)
+✓ search finds topics, reference, errors and packages (2.7s)
+✓ review fixes: clear-data asks first, presentation mode cannot trap navigation, make-run-file keeps edits protected (3.6s)
+✓ audit fixes: phone menu shows every destination, phone Run shows the result, Ctrl+Enter runs, error file is one click away, readable demo names (11.8s)
+✓ workbench · first run: Run shows the finished result, Step through pauses at step 1, the trace bar appears only after a run (4.9s)
+✓ workbench · keyboard: Run and Step through are the first two stops in the workbench, tabs use arrow keys, the Project menu opens from the keyboard (4.5s)
+✓ workbench · plots: several figures can be navigated, described, zoomed and are the real Matplotlib output (11.2s)
+✓ workbench · phone: run, see the charts and the steps on a 390px screen without horizontal scrolling (10.8s)
+✓ workbench · recents: recently opened examples are one click away in the Project menu (4.6s)
+✓ workbench · flowchart: a large graph stays readable, Fit shows everything and the Step list is the text version (6.1s)
+
+chromium: 141/141 checks passed

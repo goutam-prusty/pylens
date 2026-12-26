@@ -1,0 +1,247 @@
+
+> pylens@2.0.0 test:examples
+> node --import tsx tests/run_examples.mjs
+
+OK   py-hello                5 ms     5 steps  
+OK   py-env                  6 ms     6 steps  
+OK   py-vars                11 ms    10 steps  
+OK   py-convert             10 ms     9 steps  
+OK   py-strings              8 ms     9 steps  
+OK   py-input                4 ms     6 steps  
+OK   py-if                   4 ms     6 steps  
+OK   py-nested               6 ms     8 steps  
+OK   py-for                  5 ms    17 steps  
+OK   py-while                6 ms    23 steps  
+OK   py-nested-loops         5 ms    33 steps  
+OK   py-debug                8 ms    12 steps  
+OK   py-lists                6 ms     8 steps  
+OK   py-tuple-set            6 ms     9 steps  
+OK   py-dict                 6 ms    17 steps  
+OK   py-comp                 6 ms    12 steps  
+OK   py-func                 7 ms    20 steps  
+OK   py-scope                9 ms    26 steps  
+OK   py-edge                 6 ms    18 steps  
+OK   py-recursion            5 ms    20 steps  
+OK   py-fib                  6 ms    40 steps  
+OK   py-alias                7 ms    13 steps  
+OK   py-mutable              8 ms    12 steps  
+OK   py-class                9 ms    27 steps  
+OK   py-exceptions           6 ms    16 steps  
+OK   py-mistake              4 ms     5 steps  | TypeError: can only concatenate str (not "int") to str
+OK   py-files                8 ms    13 steps  
+OK   py-csv                 27 ms   117 steps  
+OK   py-json                 8 ms     8 steps  
+OK   py-modules              6 ms     8 steps  
+OK   py-typehints            4 ms    13 steps  
+OK   py-tests-logging        8 ms    19 steps  
+OK   py-http                10 ms    23 steps  
+OK   py-env-secrets          4 ms     6 steps  
+OK   py-ai-review           13 ms    29 steps  
+OK   py-gen-basic           11 ms    47 steps  
+OK   py-gen-pipeline        13 ms    67 steps  
+OK   py-gen-send            15 ms    41 steps  
+OK   py-iter-protocol       11 ms    53 steps  
+OK   py-itertools           10 ms    20 steps  
+OK   py-closure-decorator     17 ms    46 steps  
+OK   py-decorator-args      40 ms    88 steps  
+OK   py-context-manager     17 ms    40 steps  
+OK   py-oop-inherit         15 ms    66 steps  
+OK   py-dunder              18 ms    76 steps  
+OK   py-dataclass           20 ms    32 steps  
+OK   py-stack-queue         18 ms    55 steps  
+OK   py-search              42 ms   163 steps  
+OK   py-sorting             51 ms   195 steps  
+OK   py-memo               141 ms   639 steps  
+OK   py-bfs                 28 ms    82 steps  
+OK   py-dp                  54 ms   282 steps  
+OK   py-two-pointer         18 ms    54 steps  
+OK   py-collections         12 ms    28 steps  
+OK   py-datetime-re         56 ms    16 steps  
+OK   py-pathlib-json-random     18 ms    23 steps  
+OK   py-coroutines          26 ms   110 steps  
+OK   py-asyncio-run          5 ms     7 steps  | RuntimeError: asyncio.run() cannot be called from a running event loop
+/lib/python312.zip/_pyodide/_base.py:638: RuntimeWarning: coroutine 'greet' was never awaited
+RuntimeWarning: Enable tracemalloc to get the object allocation traceback
+OK   py-threads              9 ms     7 steps  | RuntimeError: can't start new thread
+OK   py-perf               167 ms   352 steps  
+OK   py-dis                  7 ms    12 steps  
+OK   py-identity           119 ms    23 steps  
+OK   py-error-patterns      11 ms    32 steps  
+OK   py-typing              22 ms    49 steps  
+OK   py-unittest            39 ms    55 steps  
+OK   st-desc                17 ms    19 steps  
+Loading numpy, pandas, python-dateutil, pytz, six
+Loaded numpy, pandas, python-dateutil, pytz, six
+OK   st-freq                28 ms     8 steps  
+six already loaded from default channel
+numpy already loaded from default channel
+python-dateutil already loaded from default channel
+pytz already loaded from default channel
+Loading Pillow, cycler, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, packaging, pyparsing
+Loaded Pillow, cycler, fonttools, kiwisolver, matplotlib, matplotlib-pyodide, packaging, pyparsing
+OK   st-corr               457 ms    14 steps 1 fig 
+OK   st-prob               311 ms    20 steps  
+OK   st-bayes               14 ms    12 steps  
+matplotlib already loaded from default channel
+numpy already loaded from default channel
+Loading openblas, scipy
+Loaded openblas, scipy
+OK   st-dist              2710 ms    12 steps 1 fig 
+numpy already loaded from default channel
+No new packages to load
+OK   st-sampling            86 ms    16 steps  
+numpy already loaded from default channel
+scipy already loaded from default channel
+No new packages to load
+OK   st-ci                  13 ms    10 steps  
+numpy already loaded from default channel
+scipy already loaded from default channel
+No new packages to load
+OK   st-ttest               17 ms    13 steps  
+numpy already loaded from default channel
+scipy already loaded from default channel
+pandas already loaded from default channel
+six already loaded from default channel
+packaging already loaded from default channel
+Loading patsy, statsmodels
+Loaded patsy, statsmodels
+OK   st-ab                  46 ms    13 steps  
+OK   st-gd                  11 ms    79 steps  
+numpy already loaded from default channel
+No new packages to load
+OK   st-linalg              11 ms    10 steps  
+numpy already loaded from default channel
+No new packages to load
+OK   np-arrays               8 ms     9 steps  
+numpy already loaded from default channel
+No new packages to load
+OK   np-vector              12 ms    12 steps  
+pandas already loaded from default channel
+No new packages to load
+OK   pd-groupby             23 ms     9 steps  
+pandas already loaded from default channel
+No new packages to load
+OK   pd-basics              69 ms     9 steps  
+pandas already loaded from default channel
+No new packages to load
+OK   pd-merge               61 ms     8 steps  
+pandas already loaded from default channel
+No new packages to load
+OK   pd-clean              145 ms    14 steps  
+pandas already loaded from default channel
+No new packages to load
+OK   pd-eda                 65 ms     8 steps  
+pandas already loaded from default channel
+No new packages to load
+OK   kpi-business           87 ms    12 steps  
+OK   break-even              7 ms    16 steps  
+matplotlib already loaded from default channel
+pandas already loaded from default channel
+No new packages to load
+OK   vz-charts            1556 ms    11 steps 1 fig 
+matplotlib already loaded from default channel
+pandas already loaded from default channel
+No new packages to load
+OK   vz-heatmap            641 ms     8 steps 1 fig 
+numpy already loaded from default channel
+pandas already loaded from default channel
+scipy already loaded from default channel
+Loading joblib, scikit-learn, threadpoolctl
+Loaded joblib, scikit-learn, threadpoolctl
+OK   ml-linreg             755 ms    15 steps  
+pandas already loaded from default channel
+scikit-learn already loaded from default channel
+No new packages to load
+OK   ml-logreg             372 ms    23 steps  
+pandas already loaded from default channel
+scikit-learn already loaded from default channel
+No new packages to load
+OK   ml-knn-tree           449 ms    22 steps  
+pandas already loaded from default channel
+scikit-learn already loaded from default channel
+No new packages to load
+OK   ml-kmeans             643 ms    20 steps  
+pandas already loaded from default channel
+scikit-learn already loaded from default channel
+No new packages to load
+OK   ml-workflow           150 ms    16 steps  
+pandas already loaded from default channel
+scikit-learn already loaded from default channel
+No new packages to load
+OK   ml-cv-fit             539 ms    33 steps  
+pandas already loaded from default channel
+scikit-learn already loaded from default channel
+No new packages to load
+OK   ml-features            90 ms    15 steps  
+pandas already loaded from default channel
+scikit-learn already loaded from default channel
+No new packages to load
+OK   ml-ensembles         4960 ms    16 steps  
+numpy already loaded from default channel
+scipy already loaded from default channel
+scikit-learn already loaded from default channel
+pandas already loaded from default channel
+pyparsing already loaded from default channel
+Loading lightgbm, setuptools, xgboost
+Loaded lightgbm, setuptools, xgboost
+OK   ml-xgb-lgbm           359 ms    14 steps  
+pandas already loaded from default channel
+scikit-learn already loaded from default channel
+No new packages to load
+OK   ml-tuning            4634 ms    10 steps  
+numpy already loaded from default channel
+scikit-learn already loaded from default channel
+No new packages to load
+OK   ml-imbalance           56 ms    17 steps  
+pandas already loaded from default channel
+scikit-learn already loaded from default channel
+No new packages to load
+OK   ml-importance         846 ms    15 steps  
+numpy already loaded from default channel
+pandas already loaded from default channel
+No new packages to load
+OK   ts-forecast           190 ms    48 steps  
+pandas already loaded from default channel
+statsmodels already loaded from default channel
+No new packages to load
+OK   ts-sarima             491 ms    10 steps  
+numpy already loaded from default channel
+scikit-learn already loaded from default channel
+No new packages to load
+OK   anomaly               369 ms    10 steps  
+numpy already loaded from default channel
+No new packages to load
+OK   recsys                 13 ms    17 steps  
+pandas already loaded from default channel
+scikit-learn already loaded from default channel
+Loading annotated-types, pydantic, pydantic_core, typing-extensions
+Loaded annotated-types, pydantic, pydantic_core, typing-extensions
+OK   deploy                567 ms    33 steps  
+Loading sqlite3
+Loaded sqlite3
+OK   sql-basics             33 ms    10 steps  
+sqlite3 already loaded from default channel
+No new packages to load
+OK   sql-analytic            8 ms     9 steps  
+OK   json-docs               9 ms    14 steps  
+numpy already loaded from default channel
+No new packages to load
+OK   dl-nn-numpy          1596 ms  1673 steps  
+numpy already loaded from default channel
+No new packages to load
+OK   cv-numpy              344 ms    21 steps  
+scikit-learn already loaded from default channel
+No new packages to load
+OK   nlp-text               74 ms    24 steps  
+numpy already loaded from default channel
+No new packages to load
+OK   nlp-attn               10 ms    10 steps  
+pydantic already loaded from default channel
+No new packages to load
+OK   llm-structured         15 ms    28 steps  
+scikit-learn already loaded from default channel
+No new packages to load
+OK   rag-mini               58 ms    30 steps  
+OK   agent-mini             35 ms    70 steps  
+
+115/115 examples run correctly
