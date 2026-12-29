@@ -34,19 +34,23 @@
 
 ## 2. Case-Study Claim Mapping
 
-| Case-Study Claim (`pylens-portfolio-readiness.md`) | Supporting Screenshot(s) | Status |
-|---|---|---|
-| Browser-native CPython/Pyodide execution | `02`, `03` | Visually demonstrated |
-| Multi-file editing & cross-file imports | `04`, `05` | Visually demonstrated |
-| Step-through debugging, variables & call stack | `06` | Visually demonstrated |
-| Interactive AST execution flowchart | `07` | Visually demonstrated |
-| Error Inspector with cause & fix guidance | `08` | Visually demonstrated |
-| Real Matplotlib charting with alt description | `09` | Visually demonstrated |
-| Structured learning (18 topics, 5 paths) | `10` | Visually demonstrated |
-| Interactive labs (`Interactive visualization` label) | `11`, `12` | Visually demonstrated |
-| Practice exercises (39) & guided projects (4) | `13`, `14` | Visually demonstrated |
-| Reference (102 entries incl. error fixes) | `15`, `16` | Visually demonstrated |
-| CI 5/5 passing jobs & coverage matrix | GitHub Actions link (`51701975733`) | External link evidence (not a screenshot) |
+> **Evidence boundary:** Screenshots confirm only what is visibly rendered in the captured state. A screenshot of a catalog (`/learn`, `/labs`, `/practice`, `/reference`) does **not** prove that every catalog item executes successfully. Implementation internals and quantitative totals require source code or CI evidence.
+
+| Case-Study Claim (`pylens-portfolio-readiness.md`) | Supporting Screenshot(s) | Verification Basis | Notes |
+|---|---|---|---|
+| Browser-native CPython/Pyodide execution (UI flow) | `02`, `03` | Visually demonstrated | Runtime internals (`Pyodide 0.26.4`, Web Worker, COOP/COEP) verified in source (`public/worker.js`, `next.config.mjs`) |
+| Multi-file editing & cross-file imports (captured example) | `04`, `05` | Visually demonstrated | FS mounting verified in source (`public/worker.js`) |
+| Step-through debugging, variables & call stack (captured example) | `06` | Visually demonstrated | `sys.settrace` limits (3000 steps, 15 s timeout, ~200 recursion) verified in source (`public/tracer.py`) |
+| Interactive AST execution flowchart (captured example) | `07` | Visually demonstrated | AST construction verified in source (`public/tracer.py`) |
+| Error Inspector with cause & fix guidance (`KeyError` case) | `08` | Visually demonstrated | Does not visually prove every error type |
+| Real Matplotlib charting with alt description (captured example) | `09` | Visually demonstrated | PNG Agg backend verified in source |
+| Structured learning catalog (`18 topics, 5 paths`) | `10` | Visually demonstrated (UI) + Source verified (`src/content/topics.ts`) | Catalog screenshot does not prove every lesson executes |
+| Interactive labs catalog & normal-distribution lab | `11`, `12` | Visually demonstrated (single lab live) | Catalog screenshot does not prove all 16 labs execute |
+| Practice catalog (`39 exercises, 4 guided projects`) & Expense Tracker page | `13`, `14` | Visually demonstrated (UI) + README reported | Exercise execution verified in CI (`test:content`), not by catalog screenshots |
+| Reference index (`102 entries`) & `KeyError` entry | `15`, `16` | Visually demonstrated (UI) + Source verified (`src/content/reference.ts`) | Snippet execution verified in CI (`test:content`), not by index screenshots |
+| CI 5/5 passing jobs & coverage matrix | GitHub Actions link (`51701975733`) | Verified through CI / source | Not a screenshot |
+| Mobile/tablet layouts, dark mode, CSV/JSON upload, Search modal, `/ecosystem` | — | **Unverified (not captured)** | Not included in this visual-evidence pass |
+| Real Safari / physical mobile devices / screen readers | — | **Unverified (open gap)** | Documented in `docs/BROWSERS.md` and `docs/ACCESSIBILITY.md` |
 
 ---
 
